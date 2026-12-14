@@ -32,10 +32,16 @@
       <div class="home-container active">
         <div class="input-container">
           <textarea id="new-prompt" placeholder="Enter your prompt here... (Ctrl+V to paste, Ctrl+Enter to save)"></textarea>
+          <input type="text" id="new-remark" class="remark-input" placeholder="Remark (optional)" maxlength="100">
+          <p class="add-hint">New items are notepad-only. Click 📌 on a row to enable website insert.</p>
         </div>
 
         <div class="button-group">
           <button id="add-btn">Add</button>
+        </div>
+
+        <div class="search-container">
+          <input type="search" id="search-input" class="search-input" placeholder="Search text or remark..." autocomplete="off">
         </div>
 
         <ul id="prompt-list"></ul>
@@ -45,11 +51,12 @@
         <div class="permission-status">
           <div id="permission-state-text">Permission Status: Not Granted </div>
           <div class="permission-desc" style="margin-top:10px;">
-            To enjoy all features of <span style="font-weight:bold; background: linear-gradient(135deg, #3a56d4, #f72585); -webkit-background-clip: text; background-clip: text; color: transparent;">Easy Prompt</span>, please grant the permission below.<br>
+            Optional host access for broader insert support. Right-click insert often works with the built-in <code>activeTab</code> permission; grant below only if insert fails on some sites.<br>
             <ul style="padding-left: 22px; margin: 8px 0 0 0; list-style: disc; color: #4a90e2; font-size: 14px;">
-              <li><b>Insert prompts directly into website input boxes</b> <span style="color:#aaa;">(Requires permission to access supported websites)</span></li>
+              <li><b>Pinned prompts</b> can insert into website inputs via right-click</li>
+              <li><b>Unpinned items</b> stay notepad-only (save / copy / edit)</li>
             </ul>
-            <span style="color:#888;font-size:13px;">Other features like prompt management and clipboard copy work without extra permissions.</span>
+            <span style="color:#888;font-size:13px;">Prompt management and clipboard copy never need this extra permission.</span>
           </div>
         </div>
         <button id="request-permissions">Request Permissions</button>

@@ -58,8 +58,8 @@ jobs:
         mkdir -p dist/chrome/icons
         # 使用 iconv 确保文件是 UTF-8 编码
         iconv -f UTF-8 -t UTF-8 styles.css > dist/chrome/styles.css
-        # 复制其他文件
-        cp manifest.json popup.html popup.js background.js content.js dist/chrome/
+        # 复制其他文件（不含未使用的 content.js；styles.css 已由上方 iconv 写入）
+        cp manifest.json popup.html popup.js background.js dist/chrome/
         cp icons/icon{16,48,128}.png dist/chrome/icons/
         # 验证文件编码
         file -i dist/chrome/styles.css
@@ -73,7 +73,7 @@ jobs:
         # 使用 iconv 确保文件是 UTF-8 编码
         iconv -f UTF-8 -t UTF-8 styles.css > dist/firefox/styles.css
         # 复制其他文件
-        cp manifest.json popup.html popup.js background.js content.js dist/firefox/
+        cp manifest.json popup.html popup.js background.js dist/firefox/
         cp icons/icon{16,48,128}.png dist/firefox/icons/
         # 验证文件编码
         file -i dist/firefox/styles.css
@@ -119,6 +119,7 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         
+    # Tag 推送只会发 GitHub Release；上架 Chrome Web Store 需手动 workflow_dispatch 并勾选「是否发布到商店」
     - name: Upload to Chrome Web Store
       if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release == 'true' }}
       uses: mnao305/chrome-extension-upload@v4.0.1
