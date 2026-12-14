@@ -134,6 +134,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         
     # Tag 推送只会发 GitHub Release；上架 Chrome Web Store 需手动 workflow_dispatch 并勾选「是否发布到商店」
+    # publish: true = 上传后自动提交审核（仅 upload 会停在草稿）
     - name: Upload to Chrome Web Store
       if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release == 'true' }}
       uses: mnao305/chrome-extension-upload@v4.0.1
@@ -142,4 +143,6 @@ jobs:
         extension-id: ${{ secrets.CHROME_EXTENSION_ID }}
         client-id: ${{ secrets.CHROME_CLIENT_ID }}
         client-secret: ${{ secrets.CHROME_CLIENT_SECRET }}
-        refresh-token: ${{ secrets.CHROME_REFRESH_TOKEN }} 
+        refresh-token: ${{ secrets.CHROME_REFRESH_TOKEN }}
+        publish: "true"
+        publish-target: default 
