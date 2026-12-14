@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '版本号 (例如: v1.0.0)'
-        required: true
-        default: 'v1.0.0'
+        description: '版本号（可留空=自动用最新 v* tag，例如 v1.1.3）'
+        required: false
+        default: ''
       release:
         description: '是否发布到商店'
         type: boolean
@@ -23,7 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        fetch-tags: true
     
     - name: Setup Node.js
       uses: actions/setup-node@v3
@@ -40,6 +43,16 @@ jobs:
       run: |
         if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
           VERSION="${{ github.event.inputs.version }}"
+          VERSION="$(echo "$VERSION" | xargs)"
+          # 留空或填 latest → 取仓库最新 v* tag
+          if [ -z "$VERSION" ] || [ "$VERSION" = "latest" ]; then
+            VERSION="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
+            if [ -z "$VERSION" ]; then
+              echo "No v* tag found. Push a tag first or fill version manually."
+              exit 1
+            fi
+            echo "Using latest tag: $VERSION"
+          fi
         else
           VERSION="${GITHUB_REF#refs/tags/}"
         fi
@@ -47,6 +60,7 @@ jobs:
         CLEAN_VERSION="${VERSION#v}"
         echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
         echo "CLEAN_VERSION=$CLEAN_VERSION" >> $GITHUB_OUTPUT
+        echo "Resolved version: $VERSION ($CLEAN_VERSION)"
         
     - name: Update manifest version
       run: |
