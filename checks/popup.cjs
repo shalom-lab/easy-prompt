@@ -83,6 +83,45 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual((await saved()).map(p => p.text), ['two', 'a\r\nb\r\n', 'one']);
   });
 
+  await t.test('multi-select deletes only visible matches after explicit confirmation', async () => {
+    await page.click('#pin-filter');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.getAttribute('#pin-filter', 'value'), 'unpinned');
+    await page.click('#select-mode');
+    await page.getByText('Select all', { exact: true }).click();
+    assert.equal(await page.locator('.row-check:checked').count(), 3);
+    await page.getByText('Unselect all', { exact: true }).click();
+    assert.equal(await page.locator('.row-check:checked').count(), 0);
+    await rows.first().click();
+    assert.ok(await page.locator('#select-all').evaluate(box => box.indeterminate));
+    await page.click('#clear-selection');
+    assert.ok(await page.isDisabled('#delete-selected'));
+    assert.equal(await page.locator('.row-check:checked').count(), 0);
+    await page.keyboard.press('Control+a');
+    assert.equal(await page.locator('.row-check:checked').count(), 3);
+    await page.fill('#search-input', 'Work');
+    await count(2);
+    await page.keyboard.press('Delete');
+    assert.equal(await page.isVisible('#delete'), false);
+    await page.click('#delete-selected');
+    assert.equal(await page.textContent('#delete-title'), 'Delete 2 prompts?');
+    await page.keyboard.press('Escape');
+    assert.equal((await saved()).length, 3);
+    await rows.first().locator('.row-check').focus();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Enter');
+    await count(0);
+    assert.deepEqual((await saved()).map(item => item.remark), ['Code']);
+    await page.fill('#search-input', '');
+    await count(1);
+    await rows.first().click();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Enter');
+    await count(0);
+    assert.deepEqual(await saved(), []);
+  });
+
   await t.test('selection replacement, safe fields and one input event per edit', async () => {
     const target = await browser.newPage();
     await target.setContent('<textarea>abc</textarea><input type="email" value="old@example.org">' +

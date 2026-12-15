@@ -176,3 +176,28 @@ test('the popup receives the saved ID and failures only after storage finishes',
   assert.equal((await message({ type: 'delete', id: result.id })).error, 'quota');
   assert.equal(state.prompts.length, 1);
 });
+
+test('batch delete removes exactly the selected IDs in one write, including duplicates by text', async () => {
+  const { list, run, chrome } = extension(['same', 'same', 'third', 'fourth']);
+  const [a, b, c, d] = await list();
+  const set = chrome.storage.local.set;
+  let writes = 0;
+  chrome.storage.local.set = data => { writes++; return set(data); };
+  await run({ type: 'delete', ids: [a.id, c.id] });
+  assert.equal(writes, 1);
+  assert.deepEqual(Array.from(await list(), item => item.id), [b.id, d.id]);
+});
+
+test('a stale selection or failed batch write never partially deletes prompts', async () => {
+  const { list, run, chrome } = extension(['first', 'second', 'third']);
+  const [a, b, c] = await list();
+  await run({ type: 'edit', id: b.id, item: { text: 'changed' } });
+  const before = await list();
+  for (const ids of [[], [a.id, b.id], [c.id, 'missing']]) {
+    await assert.rejects(run({ type: 'delete', ids }), /changed/);
+    assert.deepEqual(await list(), before);
+  }
+  chrome.storage.local.set = async () => { throw new Error('quota'); };
+  await assert.rejects(run({ type: 'delete', ids: [a.id, c.id] }), /quota/);
+  assert.deepEqual(await list(), before);
+});

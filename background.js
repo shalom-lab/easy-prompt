@@ -96,14 +96,19 @@ async function applyAction(action) {
       result.id = item.id;
       break;
     }
-    case 'edit':
-    case 'pin':
     case 'delete': {
+      const ids = action.ids ?? [action.id];
+      if (!Array.isArray(ids) || !ids.length || ids.some(id => !seen.has(id))) throw conflict;
+      const selected = new Set(ids);
+      prompts = prompts.filter(item => !selected.has(item.id));
+      break;
+    }
+    case 'edit':
+    case 'pin': {
       const index = prompts.findIndex(p => p.id === action.id);
       if (index < 0) throw conflict;
       const item = prompts[index];
       // A changed item gets a new ID so stale menus and dialogs cannot target it.
-      if (action.type === 'delete') prompts.splice(index, 1);
       if (action.type === 'edit') prompts[index] = newItem({ ...action.item, pinned: item.pinned });
       if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
       break;

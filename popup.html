@@ -63,18 +63,41 @@
 
       <div class="search-container">
         <input type="search" id="search-input" aria-label="Search text or remark" class="search-input" placeholder="Search text or remark..." autocomplete="off">
-        <select id="pin-filter" class="pin-filter" title="Filter by pin" aria-label="Filter by pin">
-          <option value="all">All</option>
-          <option value="pinned">Pinned</option>
-          <option value="unpinned">Unpinned</option>
-        </select>
+        <div class="filter">
+          <button id="pin-filter" value="all" aria-haspopup="menu" aria-controls="filter-menu" aria-expanded="false" title="Filter by pin">
+            <span>All</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          </button>
+          <div id="filter-menu" role="menu" aria-label="Filter by pin" hidden>
+            <button role="menuitemradio" value="all" aria-checked="true" tabindex="-1"><span>All</span><small></small></button>
+            <button role="menuitemradio" value="pinned" aria-checked="false" tabindex="-1"><span>Pinned</span><small></small></button>
+            <button role="menuitemradio" value="unpinned" aria-checked="false" tabindex="-1"><span>Unpinned</span><small></small></button>
+          </div>
+        </div>
+        <button id="select-mode" class="btn-secondary" title="Select prompts" aria-label="Select prompts" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 7 2.5 2.5L10 5m3 2h8M3 16l2.5 2.5L10 14m3 2h8"/>
+          </svg>
+        </button>
+      </div>
+      <div id="selection-bar" hidden>
+        <label><input type="checkbox" id="select-all"><span id="select-label">Select all</span></label>
+        <button id="clear-selection" title="Unselect all" aria-label="Unselect all" hidden>Clear</button>
+        <span id="selection-count" role="status"></span>
+        <button id="delete-selected" class="btn-secondary" title="Delete selected (Del)" aria-label="Delete selected prompts" aria-keyshortcuts="Delete" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+        </button>
+        <button class="btn-secondary" id="cancel-selection" title="Cancel selection (Esc)" aria-label="Cancel selection">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
 
       <ul id="prompt-list"></ul>
     </div>
   </div>
   <template id="prompt-template">
-    <li class="prompt-item">
+    <li class="prompt-item" tabindex="-1">
+      <input class="row-check" type="checkbox">
       <span class="drag-handle" aria-hidden="true">⋮⋮</span>
       <div class="prompt-content">
         <span class="prompt-text"></span>
@@ -94,10 +117,9 @@
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
           </svg>
         </button>
-        <button class="delete-btn icon-btn" title="Delete" aria-label="Delete">
+        <button class="delete-btn icon-btn" title="Delete (Del)" aria-label="Delete">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M18 6L6 18"/>
-            <path d="M6 6l12 12"/>
+            <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
           </svg>
         </button>
       </div>
@@ -135,10 +157,13 @@
     </div>
   </dialog>
   <dialog id="delete" class="modal-content confirm-modal" aria-labelledby="delete-title">
-    <div class="modal-body" id="delete-title">Are you sure you want to delete this prompt?</div>
+    <div class="modal-body">
+      <strong id="delete-title"></strong>
+      <div id="delete-preview"></div>
+    </div>
     <div class="modal-footer">
-      <button class="cancel" autofocus>Cancel</button>
-      <button class="confirm-delete">Delete</button>
+      <button class="cancel">Cancel</button>
+      <button class="confirm-delete" autofocus>Delete <kbd>↵</kbd></button>
     </div>
   </dialog>
   <dialog id="import" class="modal-content confirm-modal" aria-labelledby="import-title">

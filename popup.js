@@ -75,19 +75,31 @@ function render() {
   dragging?.classList.remove('dragging');
   dragging = null;
   const query = search.value.trim().toLowerCase();
-  const canDrag = !query && filter.value === 'all';
+  const canDrag = !selection && !query && filter.value === 'all';
   const rows = [];
+  const counts = { all: 0, pinned: 0, unpinned: 0 };
+  visibleItems = [];
   for (const item of prompts) {
-    if (filter.value === 'pinned' && !item.pinned) continue;
-    if (filter.value === 'unpinned' && item.pinned) continue;
     if (query && !(item.text + ' ' + item.remark).toLowerCase().includes(query)) continue;
+    const type = item.pinned ? 'pinned' : 'unpinned';
+    counts.all++;
+    counts[type]++;
+    if (filter.value !== 'all' && filter.value !== type) continue;
+    visibleItems.push(item);
     let row = rowCache.get(item);
     if (!row) {
       row = makeRow(item);
       rowCache.set(item, row);
     }
     if (row.getAttribute('draggable') !== String(canDrag)) row.draggable = canDrag;
+    if (selection) row.querySelector('.row-check').checked = selection.has(item.id);
     rows.push(row);
+  }
+  for (const option of options) option.querySelector('small').textContent = counts[option.value];
+  if (selection) {
+    // A hidden prompt must never be deleted from a filtered list.
+    selection = new Set(visibleItems.filter(item => selection.has(item.id)).map(item => item.id));
+    updateSelection();
   }
 
   if (!rows.length) {
@@ -114,7 +126,8 @@ function remarkHue(label) {
 function makeRow(item) {
   const row = template.content.firstElementChild.cloneNode(true);
   row.dataset.id = item.id;
-  if (noHover.matches) row.tabIndex = -1;
+  if (noHover.matches) row.classList.add('touch');
+  row.querySelector('.row-check').setAttribute('aria-label', 'Select ' + item.text.slice(0, 100));
   row.classList.toggle('is-pinned', item.pinned);
   const text = row.querySelector('.prompt-text');
   text.textContent = item.text;
@@ -138,13 +151,10 @@ function makeRow(item) {
       showToast('Could not copy to clipboard.', true);
     }
   };
-  row.querySelector('.prompt-content').ondblclick = row.querySelector('.edit-btn').onclick = () => edit(item);
-  row.querySelector('.delete-btn').onclick = () => {
-    const dialog = $('#delete');
-    const button = dialog.querySelector('.confirm-delete');
-    button.onclick = () => save(button, { type: 'delete', id: item.id }, () => dialog.close());
-    dialog.showModal();
+  row.querySelector('.prompt-content').ondblclick = row.querySelector('.edit-btn').onclick = () => {
+    if (!selection) edit(item);
   };
+  row.querySelector('.delete-btn').onclick = () => confirmDelete([item]);
   return row;
 }
 
@@ -209,7 +219,163 @@ $('#composer-toggle').onclick = event => {
   button.title = collapsed ? 'Show input' : 'Hide input';
   button.setAttribute('aria-label', button.title);
 };
-search.oninput = filter.onchange = render;
+search.oninput = render;
+
+const filterMenu = $('#filter-menu');
+const options = [...filterMenu.querySelectorAll('button')];
+const selectMode = $('#select-mode');
+const selectAll = $('#select-all');
+const clearSelection = $('#clear-selection');
+const deleteSelected = $('#delete-selected');
+let visibleItems = [];
+let selection = null;
+
+function closeFilter(restoreFocus = false) {
+  filterMenu.hidden = true;
+  filter.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) filter.focus();
+}
+
+function openFilter() {
+  filterMenu.hidden = false;
+  filter.setAttribute('aria-expanded', 'true');
+  options.find(option => option.value === filter.value).focus();
+}
+
+filter.onclick = () => filterMenu.hidden ? openFilter() : closeFilter(true);
+filter.onkeydown = event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    openFilter();
+  }
+};
+for (const option of options) {
+  option.onclick = () => {
+    filter.value = option.value;
+    filter.querySelector('span').textContent = option.querySelector('span').textContent;
+    for (const item of options) item.setAttribute('aria-checked', String(item === option));
+    closeFilter(true);
+    render();
+  };
+}
+filterMenu.onkeydown = event => {
+  const index = options.indexOf(document.activeElement);
+  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  options.at(next % options.length).focus();
+};
+function dismissFilter(event) {
+  if (!filterMenu.hidden && !event.target.closest('.filter')) closeFilter();
+}
+document.addEventListener('pointerdown', dismissFilter);
+document.addEventListener('focusin', dismissFilter);
+
+function setSelectionMode(active) {
+  selection = active ? new Set() : null;
+  selectMode.setAttribute('aria-pressed', String(active));
+  selectMode.title = active ? 'Cancel selection (Esc)' : 'Select prompts';
+  $('#selection-bar').hidden = !active;
+  list.classList.toggle('selecting', active);
+  render();
+  selectMode.focus();
+}
+
+function updateSelection() {
+  selectAll.disabled = visibleItems.length === 0;
+  selectAll.checked = selection.size > 0 && selection.size === visibleItems.length;
+  selectAll.indeterminate = selection.size > 0 && !selectAll.checked;
+  const label = selectAll.checked ? 'Unselect all' : 'Select all';
+  $('#select-label').textContent = label;
+  selectAll.parentElement.title = label + ' visible prompts';
+  clearSelection.hidden = !selectAll.indeterminate;
+  $('#selection-count').textContent = selection.size + ' selected';
+  deleteSelected.disabled = !selection.size;
+}
+
+selectMode.onclick = () => setSelectionMode(!selection);
+$('#cancel-selection').onclick = () => setSelectionMode(false);
+function selectVisible(checked) {
+  selection = new Set(checked ? visibleItems.map(item => item.id) : []);
+  for (const item of visibleItems) rowCache.get(item).querySelector('.row-check').checked = checked;
+  updateSelection();
+}
+
+selectAll.onchange = () => selectVisible(selectAll.checked);
+clearSelection.onclick = () => {
+  selectAll.focus();
+  selectVisible(false);
+};
+list.onchange = event => {
+  if (!selection || !event.target.matches('.row-check')) return;
+  const id = event.target.closest('li').dataset.id;
+  if (event.target.checked) selection.add(id);
+  else selection.delete(id);
+  updateSelection();
+};
+list.onclick = event => {
+  if (!selection || event.target.matches('.row-check')) return;
+  const checkbox = event.target.closest('.prompt-item')?.querySelector('.row-check');
+  if (checkbox) {
+    checkbox.focus({ preventScroll: true });
+    checkbox.click();
+  }
+};
+
+function confirmDelete(items) {
+  if (!items.length) return;
+  const ids = items.map(item => item.id);
+  const dialog = $('#delete');
+  const button = dialog.querySelector('.confirm-delete');
+  $('#delete-title').textContent = items.length === 1 ? 'Delete this prompt?' : 'Delete ' + items.length + ' prompts?';
+  const preview = items.slice(0, 3).map(item => {
+    const line = document.createElement('div');
+    line.textContent = item.text;
+    return line;
+  });
+  $('#delete-preview').replaceChildren(...preview);
+  if (items.length > 3) $('#delete-preview').append('+' + (items.length - 3) + ' more');
+  button.onclick = () => save(button, { type: 'delete', ids }, () => {
+    dialog.close();
+    if (selection) setSelectionMode(false);
+    showToast(items.length === 1 ? 'Prompt deleted' : items.length + ' prompts deleted');
+  });
+  dialog.showModal();
+}
+
+deleteSelected.onclick = () => confirmDelete(visibleItems.filter(item => selection.has(item.id)));
+document.addEventListener('keydown', event => {
+  if (event.isComposing || event.defaultPrevented) return;
+  if ($('dialog[open]')) {
+    if ($('#delete').open && event.key === 'Enter' && (event.repeat || event.ctrlKey || event.metaKey || event.altKey)) event.preventDefault();
+    return;
+  }
+  if (!filterMenu.hidden) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeFilter(true);
+    }
+    return;
+  }
+  if (event.target.matches('textarea, input:not([type="checkbox"]), [contenteditable]')) return;
+  if (event.key === 'Escape' && selection) {
+    event.preventDefault();
+    setSelectionMode(false);
+  }
+  if (selection && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+    event.preventDefault();
+    selectVisible(true);
+  }
+  if (event.key !== 'Delete' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const row = event.target.closest('.prompt-item');
+  if (selection?.size) {
+    event.preventDefault();
+    deleteSelected.click();
+  } else if (!selection && row) {
+    event.preventDefault();
+    confirmDelete(visibleItems.filter(item => item.id === row.dataset.id));
+  }
+});
 
 $('#import-btn').onclick = () => $('#import-file').click();
 $('#import-file').onchange = async event => {

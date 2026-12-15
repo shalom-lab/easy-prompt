@@ -89,6 +89,7 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 - **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and an optional remark, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
 - **Insert** a pinned prompt by right-clicking an editable text box and choosing **Insert Prompt**. New entries start unpinned. Click the pin to enable insertion or use the copy button for any entry.
 - **Manage** the list with text, remark and pin filters. Clear search and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
+- **Delete** one prompt by clicking its text and pressing Delete. For multiple prompts, use the checklist beside the filter, then use **Select all** or **Unselect all** for the visible results. **Clear** resets a partial selection. Changing the search or filter clears hidden selections. Press Delete to preview, then Enter to confirm or Esc to cancel.
 - **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `remark` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches across all three fields and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
 
 Prompts are stored locally. The gear opens **Settings**. Leave **Access to all sites** off unless right-click insertion fails. Saving, copying and exporting work without it.

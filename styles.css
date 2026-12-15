@@ -93,7 +93,6 @@ button:disabled {
 
 .remark-input,
 .search-input,
-.pin-filter,
 .modal-remark {
   box-sizing: border-box;
   padding: 6px 8px;
@@ -110,8 +109,8 @@ button:disabled {
   margin-top: 6px;
 }
 
-input:focus,
-select:focus {
+input:not([type="checkbox"]):focus,
+#pin-filter:focus-visible {
   border-color: #4a90e2;
   outline: none;
   box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.15);
@@ -128,12 +127,208 @@ select:focus {
 .search-input {
   flex: 1;
   min-width: 0;
+  height: 30px;
+  border-color: #d9e1ed;
+  border-radius: 7px;
 }
 
-.pin-filter {
+.filter {
+  position: relative;
+}
+
+#pin-filter,
+#select-mode {
+  height: 30px;
+  border: 1px solid #d9e1ed;
+  border-radius: 7px;
+  color: #435775;
+  background: white;
+}
+
+#pin-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
   width: 94px;
+  padding: 0 9px;
   font-size: 12px;
+}
+
+#pin-filter:hover,
+#pin-filter[aria-expanded="true"],
+#pin-filter:not([value="all"]),
+#select-mode:hover,
+#select-mode[aria-pressed="true"] {
+  color: #2464bc;
+  border-color: #a6c9f7;
+  background: #edf5ff;
+}
+
+#pin-filter[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+#filter-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 5px);
+  right: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 124px;
+  padding: 4px;
+  border: 1px solid #dde5ef;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 6px 18px #20385824;
+}
+
+#filter-menu button {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 6px;
+  color: #394c66;
+  background: transparent;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+#filter-menu button::before {
+  content: '';
+  width: 13px;
+}
+
+#filter-menu button[aria-checked="true"]::before {
+  content: '✓';
+}
+
+#filter-menu button[aria-checked="true"] {
+  color: #1d61b7;
+  font-weight: 600;
+  background: #e8f2ff;
+}
+
+#filter-menu button:hover,
+#filter-menu button:focus-visible {
+  background: #f1f5fa;
+  outline: none;
+  box-shadow: inset 0 0 0 1px #c5d8f0;
+}
+
+#filter-menu small {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#selection-bar:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 3px 4px 9px;
+  border-radius: 7px;
+  color: #3c5374;
+  background: #edf3fb;
+  font-size: 12px;
+}
+
+#selection-bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
+}
+
+#clear-selection {
+  padding: 4px 6px;
+  font-size: inherit;
+  background: transparent;
+  color: #245e9e;
+}
+
+#clear-selection:hover {
+  background: #dce9f9;
+}
+
+#selection-count {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+#select-all,
+.row-check {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: #3177cf;
+  cursor: pointer;
+}
+
+#delete-selected {
+  color: #b22e38;
+  background: #ffeaeb;
+}
+
+#delete-selected:hover:enabled {
+  background: #ffdadc;
+}
+
+#delete-selected:disabled {
+  background: transparent;
+  color: #8594a8;
+  cursor: default;
+}
+
+#prompt-list:not(.selecting) .row-check,
+#prompt-list.selecting .prompt-actions {
+  display: none;
+}
+
+#prompt-list.selecting .prompt-item {
+  cursor: pointer;
+  gap: 8px;
+}
+
+.prompt-item:focus,
+#prompt-list.selecting .prompt-item:has(:checked) {
+  box-shadow: inset 0 0 0 1px #4488da;
+  border-color: #4488da;
+  outline: none;
+}
+
+#delete-preview {
+  margin-top: 12px;
+  padding: 8px 10px;
+  background: #f3f6fa;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+  color: #485e78;
+  line-height: 1.65;
+}
+
+#delete-preview div {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.confirm-delete:focus-visible {
+  outline: 2px solid #f8aaa2;
+  outline-offset: 2px;
+}
+
+.confirm-delete kbd {
+  margin-left: 4px;
+  font: inherit;
 }
 
 .prompt-item {
@@ -183,14 +378,14 @@ select:focus {
 }
 
 /* Keep actions in the tab order while the remark occupies their space. */
-.prompt-item:not(:hover, :has(:focus-visible), [tabindex]:focus-within) .prompt-actions {
+.prompt-item:not(:hover, :has(:focus-visible), .touch:focus-within) .prompt-actions {
   position: absolute;
   right: 8px;
   opacity: 0;
   pointer-events: none;
 }
 
-.prompt-item:is(:hover, :has(:focus-visible), [tabindex]:focus-within) .prompt-remark {
+#prompt-list:not(.selecting) .prompt-item:is(:hover, :has(:focus-visible), .touch:focus-within) .prompt-remark {
   display: none;
 }
 
@@ -574,7 +769,8 @@ ul#prompt-list {
   background: transparent;
 }
 
-.btn-secondary svg {
+.btn-secondary svg,
+#pin-filter svg {
   width: 16px;
   height: 16px;
   fill: none;
