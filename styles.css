@@ -117,6 +117,7 @@ input:not([type="checkbox"]):focus,
 }
 
 .search-container {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -130,6 +131,21 @@ input:not([type="checkbox"]):focus,
   height: 30px;
   border-color: #d9e1ed;
   border-radius: 7px;
+}
+
+/* Keep the buttons in the tab order, with no reserved space while idle. */
+@media (hover: hover) and (pointer: fine) {
+  .search-container:not(:hover, :has(
+    button:focus-visible,
+    #pin-filter[aria-expanded="true"],
+    #pin-filter:not([value="all"]),
+    #select-mode[aria-pressed="true"]
+  )) :is(.filter, #select-mode) {
+    position: absolute;
+    right: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .filter {

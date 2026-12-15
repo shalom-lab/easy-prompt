@@ -83,12 +83,37 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual((await saved()).map(p => p.text), ['two', 'a\r\nb\r\n', 'one']);
   });
 
+  await t.test('search tools appear on hover and keyboard focus without moving the list', async () => {
+    const bar = page.locator('.search-container');
+    const search = page.locator('#search-input');
+    const width = async locator => (await locator.boundingBox()).width;
+    await page.mouse.move(1, 1);
+    const top = (await rows.first().boundingBox()).y;
+    const full = await width(bar);
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      assert.equal(await width(search), full);
+    }
+    await bar.hover();
+    assert.ok(await width(search) < full);
+    assert.equal((await rows.first().boundingBox()).y, top);
+    await page.mouse.move(1, 1);
+    await search.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'pin-filter');
+    assert.ok(await width(search) < full);
+  });
+
   await t.test('multi-select deletes only visible matches after explicit confirmation', async () => {
+    await page.hover('.search-container');
     await page.click('#pin-filter');
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     assert.equal(await page.getAttribute('#pin-filter', 'value'), 'unpinned');
+    await page.mouse.move(1, 1);
+    assert.equal(await page.locator('.filter').evaluate(el => getComputedStyle(el).opacity), '1');
     await page.click('#select-mode');
+    await page.mouse.move(1, 1);
+    assert.equal(await page.locator('#select-mode').evaluate(el => getComputedStyle(el).opacity), '1');
     await page.getByText('Select all', { exact: true }).click();
     assert.equal(await page.locator('.row-check:checked').count(), 3);
     await page.getByText('Unselect all', { exact: true }).click();
