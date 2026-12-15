@@ -21,82 +21,43 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
     - uses: actions/checkout@v4
       with:
         fetch-depth: 0
         fetch-tags: true
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v3
+
+    - uses: actions/setup-node@v4
       with:
-        node-version: '18'
-        
-    - name: Install dependencies
-      run: |
-        npm install
-        npm install -g web-ext
-        
+        node-version: '22'
+
+    - name: Test
+      run: npm test
+
     - name: Get version
       id: get_version
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          VERSION="${{ github.event.inputs.version }}"
-          VERSION="$(echo "$VERSION" | xargs)"
-          # 留空或填 latest → 取仓库最新 v* tag
-          if [ -z "$VERSION" ] || [ "$VERSION" = "latest" ]; then
+        if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          VERSION="$(echo "$INPUT_VERSION" | xargs)"
+          if [ -z "$VERSION" ] || [ "$VERSION" = latest ]; then
             VERSION="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
-            if [ -z "$VERSION" ]; then
-              echo "No v* tag found. Push a tag first or fill version manually."
-              exit 1
-            fi
-            echo "Using latest tag: $VERSION"
           fi
         else
           VERSION="${GITHUB_REF#refs/tags/}"
         fi
-        # 移除版本号前缀 'v'
-        CLEAN_VERSION="${VERSION#v}"
-        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        echo "CLEAN_VERSION=$CLEAN_VERSION" >> $GITHUB_OUTPUT
-        echo "Resolved version: $VERSION ($CLEAN_VERSION)"
-        
-    - name: Update manifest version
-      run: |
-        jq '.version = "${{ steps.get_version.outputs.CLEAN_VERSION }}"' manifest.json > temp.json && mv temp.json manifest.json
-        cat manifest.json
-        
-    - name: Build Chromium-based Extension
-      run: |
-        mkdir -p dist/chrome/icons
-        # 使用 iconv 确保文件是 UTF-8 编码
-        iconv -f UTF-8 -t UTF-8 styles.css > dist/chrome/styles.css
-        # 复制其他文件（不含未使用的 content.js；styles.css 已由上方 iconv 写入）
-        cp manifest.json popup.html popup.js background.js dist/chrome/
-        cp icons/icon{16,48,128}.png dist/chrome/icons/
-        # 验证文件编码
-        file -i dist/chrome/styles.css
-        # 打包
-        cd dist/chrome
-        zip -r ../chromium-${{ steps.get_version.outputs.CLEAN_VERSION }}.zip *
-        
-    - name: Build Firefox Extension
-      run: |
-        mkdir -p dist/firefox/icons
-        # 使用 iconv 确保文件是 UTF-8 编码
-        iconv -f UTF-8 -t UTF-8 styles.css > dist/firefox/styles.css
-        # 复制其他文件
-        cp manifest.json popup.html popup.js background.js dist/firefox/
-        cp icons/icon{16,48,128}.png dist/firefox/icons/
-        # 验证文件编码
-        file -i dist/firefox/styles.css
-        cd dist/firefox
-        jq '.browser_specific_settings = {"gecko": {"id": "easy-prompt@shalom-lab.com"}}' manifest.json > manifest.tmp
-        mv manifest.tmp manifest.json
-        web-ext build
-        mv web-ext-artifacts/*.zip ../firefox-${{ steps.get_version.outputs.CLEAN_VERSION }}.zip
-        
+        if [[ ! "$VERSION" =~ ^v?[0-9]+(\.[0-9]+){0,3}$ ]]; then
+          echo "Expected a numeric version or v* tag"
+          exit 1
+        fi
+        echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "CLEAN_VERSION=${VERSION#v}" >> "$GITHUB_OUTPUT"
+
+    - name: Package Chromium and Firefox
+      run: npm run build -- "${{ steps.get_version.outputs.CLEAN_VERSION }}"
+
     - name: Create Release
       uses: softprops/action-gh-release@v1
       if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
@@ -107,32 +68,32 @@ jobs:
         name: Release ${{ steps.get_version.outputs.VERSION }}
         body: |
           Easy Prompt Browser Extension Release ${{ steps.get_version.outputs.VERSION }}
-          
+
           ### 支持的浏览器 Supported Browsers:
           - Chrome
           - Edge
           - 360浏览器
           - Firefox
-          
+
           ### 安装说明 Installation:
-          
+
           #### Chromium-based (Chrome/Edge/360):
           1. 解压 chromium-${{ steps.get_version.outputs.CLEAN_VERSION }}.zip
           2. 访问 chrome://extensions
           3. 开启"开发者模式"
           4. 点击"加载已解压的扩展程序"
           5. 选择解压后的文件夹
-          
+
           #### Firefox:
           1. 访问 about:debugging
           2. 点击"临时载入附加组件"
-          3. 选择 firefox-${{ steps.get_version.outputs.CLEAN_VERSION }}.zip 中的 manifest.json
+          3. 选择下载的 firefox-${{ steps.get_version.outputs.CLEAN_VERSION }}.zip
         tag_name: ${{ steps.get_version.outputs.VERSION }}
         draft: false
         prerelease: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        
+
     # Tag 推送只会发 GitHub Release；上架 Chrome Web Store 需手动 workflow_dispatch 并勾选「是否发布到商店」
     # publish: true = 上传后自动提交审核（仅 upload 会停在草稿）
     - name: Upload to Chrome Web Store
@@ -145,4 +106,4 @@ jobs:
         client-secret: ${{ secrets.CHROME_CLIENT_SECRET }}
         refresh-token: ${{ secrets.CHROME_REFRESH_TOKEN }}
         publish: "true"
-        publish-target: default 
+        publish-target: default

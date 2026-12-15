@@ -2,16 +2,13 @@
 
 # 🎯 Easy Prompt
 
-<div align="center">
-  <img src="icons/icon128.png" alt="Easy Prompt Logo" width="128" height="128">
-</div>
+<img src="icons/icon128.png" alt="Easy Prompt Logo" width="128" height="128">
 
 A powerful browser extension that helps you save and quickly reuse prompts across various AI platforms.
 
-
 [![GitHub release](https://img.shields.io/github/v/release/shalom-lab/easy-prompt?color=brightgreen)](https://github.com/shalom-lab/easy-prompt/releases)
 [![GitHub stars](https://img.shields.io/github/stars/shalom-lab/easy-prompt?style=social)](https://github.com/shalom-lab/easy-prompt/stargazers)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
 [English](README.md) | [中文](README_CN.md)
@@ -83,4 +80,21 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 <summary><b>Firefox</b></summary>
 
 1. Download `firefox-<version>.zip` from [Releases](https://github.com/shalom-lab/easy-prompt/releases)
-2. Go to `
+2. Open `about:debugging` and select **This Firefox**.
+3. Choose **Load Temporary Add-on** and select the downloaded ZIP.
+</details>
+
+## Usage
+
+- **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and an optional remark, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
+- **Insert** a pinned prompt by right-clicking an editable text box and choosing **Insert Prompt**. New entries start unpinned. Click the pin to enable insertion or use the copy button for any entry.
+- **Manage** the list with text, remark and pin filters. Clear search and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
+- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `remark` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches across all three fields and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
+
+Prompts are stored locally. The gear opens **Settings**. Leave **Access to all sites** off unless right-click insertion fails. Saving, copying and exporting work without it.
+
+## Local development
+
+Use Node.js 22 or newer. Run `npm test` for checks and `npm run build` for both ZIPs under `dist/`. Packaging uses the system tar on Windows and zip elsewhere. Chromium can also load this project directory as an unpacked extension.
+
+The optional browser checks use a temporary Chromium profile. Run `npm install --no-save playwright`, then `npx playwright install chromium` and `npm run test:browser`. To use an existing Chromium build with extension support, set `CHROMIUM_PATH` to its executable instead of downloading the browser.

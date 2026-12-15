@@ -1,0 +1,178 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const { webcrypto } = require('node:crypto');
+
+const source = fs.readFileSync(require.resolve('./background.js'), 'utf8');
+
+function extension(prompts) {
+  const state = { prompts };
+  const menus = new Map();
+  const calls = [];
+  const notifications = [];
+  const event = () => ({ addListener(fn) { this.fire = fn; } });
+  const chrome = {
+    runtime: { onMessage: event(), onInstalled: event(), onStartup: event() },
+    contextMenus: {
+      onClicked: event(),
+      create(options, done) { menus.set(options.id, options); done(); },
+      removeAll(done) { menus.clear(); done(); }
+    },
+    storage: {
+      onChanged: event(),
+      local: {
+        async get() { return structuredClone(state); },
+        async set(data) { Object.assign(state, structuredClone(data)); }
+      }
+    },
+    notifications: { create({ message }) { notifications.push(message); } },
+    scripting: { async executeScript(options) { calls.push(options); return [{ result: true }]; } }
+  };
+  const context = vm.createContext({ chrome, crypto: webcrypto, console });
+  vm.runInContext(source, context);
+  const run = context.run;
+  const list = () => run({ type: 'list' });
+  const click = (id, info) => chrome.contextMenus.onClicked.fire({ menuItemId: id, ...info }, { id: 9 });
+  return { chrome, state, run, list, click, menus, calls, notifications, context };
+}
+
+test('first install seeds once and an empty list stays empty', async () => {
+  const { list, state } = extension();
+  assert.equal((await list()).length, 2);
+  assert.deepEqual(await list(), await list());
+  state.prompts = [];
+  assert.equal((await list()).length, 0);
+});
+
+test('legacy entries retain pin state and get distinct stable IDs', async () => {
+  const { list } = extension(['a', { text: 'b', pinned: false, id: 'dup' }, { text: 'c', id: 'dup', pinned: true }]);
+  const items = await list();
+  assert.deepEqual(Array.from(items, p => p.pinned), [true, false, true]);
+  assert.equal(new Set(items.map(p => p.id)).size, 3);
+  assert.deepEqual(await list(), items);
+});
+
+test('append preserves existing duplicates, remarks and pin states', async () => {
+  const { run, list } = extension(['a', 'a']);
+  await run({ type: 'append', items: ['a', 'b', 'b', { text: 'a', remark: 'x' }, { text: 'a', pinned: false }] });
+  assert.deepEqual(Array.from(await list(), p => [p.text, p.remark, p.pinned]), [
+    ['a', '', true], ['a', '', true], ['b', '', true], ['a', 'x', true], ['a', '', false]
+  ]);
+});
+
+test('invalid imports never partly overwrite the list', async () => {
+  const { run, list } = extension(['a']);
+  const before = await list();
+  for (const items of [[], ['ok', null], [{ text: {} }], ['  '], [{ text: 'x', pinned: 'false' }]]) {
+    await assert.rejects(run({ type: 'replace', ids: [before[0].id], items }));
+    assert.deepEqual(await list(), before);
+  }
+});
+
+test('invalid storage needs explicit recovery and preserves the raw backup until then', async () => {
+  const { run, state, list } = extension(['ok', null]);
+  await assert.rejects(list(), /Export/);
+  await assert.rejects(run({ type: 'replace', ids: [], items: ['a'] }));
+  assert.deepEqual(state.prompts, ['ok', null]);
+  await run({ type: 'replace', ids: null, items: ['a', 'a'] });
+  assert.equal((await list()).length, 2);
+});
+
+test('concurrent selection saves, adds and a move preserve all records', async () => {
+  const { run, list, click } = extension(['a', 'b']);
+  const [a, b] = await list();
+  await Promise.all([
+    click('savePrompt', { selectionText: 'saved' }),
+    run({ type: 'move', id: a.id, target: b.id }),
+    ...Array.from({ length: 25 }, (_, i) => run({ type: 'add', item: { text: String(i) } }))
+  ]);
+  const items = await list();
+  assert.deepEqual(Array.from(items.slice(0, 3), p => p.text), ['b', 'a', 'saved']);
+  assert.equal(new Set(items.map(p => p.text)).size, 28);
+  assert.ok(items.slice(2).every(p => !p.pinned));
+});
+
+test('stale menu, edit, delete and replace cannot target changed data', async () => {
+  const { run, list, click, calls } = extension(['a', 'b']);
+  const [a, b] = await list();
+  await run({ type: 'edit', id: a.id, item: { text: 'new' } });
+  await click('insert_prompt_' + a.id);
+  assert.equal(calls.length, 0);
+  await assert.rejects(run({ type: 'edit', id: a.id, item: { text: 'bad' } }), /changed/);
+  await assert.rejects(run({ type: 'delete', id: a.id }), /changed/);
+  await assert.rejects(run({ type: 'replace', ids: [a.id, b.id], items: ['bad'] }), /changed/);
+  assert.equal((await list())[0].text, 'new');
+});
+
+test('only pinned entries appear, and insertion targets the selected frame after a move', async () => {
+  const { run, list, context, menus, calls, click } = extension(['a', { text: 'b', pinned: false }]);
+  const [a, b] = await list();
+  await context.scheduleMenus();
+  assert.deepEqual([...menus.keys()], ['savePrompt', 'insertPromptParent', 'insert_prompt_' + a.id]);
+  await run({ type: 'move', id: a.id, target: b.id });
+  await click('insert_prompt_' + b.id);
+  await click('insert_prompt_' + a.id, { frameId: 4 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].args[0], 'a');
+  assert.equal(calls[0].target.frameIds[0], 4);
+});
+
+test('a rejected write reports failure and the queue recovers', async () => {
+  const { chrome, run, list } = extension([]);
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = async () => { throw new Error('quota'); };
+  await assert.rejects(run({ type: 'add', item: { text: 'failed' } }), /quota/);
+  chrome.storage.local.set = set;
+  await run({ type: 'add', item: { text: 'ok' } });
+  assert.deepEqual(Array.from(await list(), p => p.text), ['ok']);
+});
+
+test('a duplicate-only append reports zero without writing to storage', async () => {
+  const { list, run, chrome } = extension(['a']);
+  await list();
+  let writes = 0;
+  const set = chrome.storage.local.set;
+  chrome.storage.local.set = data => { writes++; return set(data); };
+  assert.equal((await run({ type: 'append', items: ['a'] })).added, 0);
+  assert.equal(writes, 0);
+  assert.equal((await run({ type: 'append', items: ['a', 'b', 'b'] })).added, 1);
+  assert.equal(writes, 1);
+  await assert.rejects(run({ type: 'append', items: ['c', null] }), /item 2/);
+  assert.equal(writes, 1);
+});
+
+test('repeated remarks and truncated menus are distinguishable and insert the right text', async () => {
+  const prefix = '📝'.repeat(32);
+  const entries = [{ text: 'one', remark: 'work' }, { text: 'two', remark: 'work' },
+    prefix + 'A', prefix + 'B', { text: 'unique', remark: 'my label' }];
+  const { list, context, menus, click, calls } = extension(entries);
+  await context.scheduleMenus();
+  const items = await list();
+  const titles = [];
+  for (const item of items) {
+    const id = 'insert_prompt_' + item.id;
+    titles.push(menus.get(id).title);
+    await click(id);
+    assert.equal(calls.at(-1).args[0], item.text);
+  }
+  assert.equal(new Set(titles).size, entries.length);
+  assert.ok(titles.every(title => Array.from(title).length <= 30));
+  assert.match(titles[0], /one/);
+  assert.match(titles[1], /two/);
+  assert.equal(titles.at(-1), 'my label');
+});
+
+test('the popup receives the saved ID and failures only after storage finishes', async () => {
+  const { chrome, state } = extension([]);
+  chrome.runtime.id = 'extension';
+  chrome.runtime.getURL = path => 'chrome-extension://extension/' + path;
+  const sender = { id: 'extension', url: chrome.runtime.getURL('popup.html') };
+  const message = action => new Promise(reply => chrome.runtime.onMessage.fire(action, sender, reply));
+  const result = await message({ type: 'add', item: { text: '    indented\n' } });
+  assert.equal(state.prompts[0].id, result.id);
+  assert.equal((await message({ type: 'list' }))[0].text, '    indented\n');
+  chrome.storage.local.set = async () => { throw new Error('quota'); };
+  assert.equal((await message({ type: 'delete', id: result.id })).error, 'quota');
+  assert.equal(state.prompts.length, 1);
+});

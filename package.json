@@ -1,9 +1,11 @@
 {
   "name": "easy-prompt",
-  "version": "1.0.0",
+  "version": "1.1.4",
   "description": "Browser extension to save and reuse prompts for AI platforms",
   "scripts": {
-    "build": "echo 'No build step required'"
+    "test": "node --check popup.js && node --test",
+    "test:browser": "node --test checks/popup.cjs",
+    "build": "node build.js"
   },
   "repository": {
     "type": "git",
@@ -21,7 +23,5 @@
   "bugs": {
     "url": "https://github.com/shalom-lab/easy-prompt/issues"
   },
-  "homepage": "https://github.com/shalom-lab/easy-prompt#readme",
-  "dependencies": {},
-  "devDependencies": {}
-} 
+  "homepage": "https://github.com/shalom-lab/easy-prompt#readme"
+}

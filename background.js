@@ -1,53 +1,4 @@
-function normalizePrompt(item) {
-  if (typeof item === 'string') {
-    return { text: item, remark: '', pinned: true };
-  }
-  if (item && typeof item === 'object') {
-    return {
-      text: typeof item.text === 'string' ? item.text : String(item.text || ''),
-      remark: typeof item.remark === 'string' ? item.remark : '',
-      pinned: typeof item.pinned === 'boolean' ? item.pinned : true
-    };
-  }
-  return { text: '', remark: '', pinned: false };
-}
-
-function getPromptText(item) {
-  return normalizePrompt(item).text;
-}
-
-function isPinnedPrompt(item) {
-  return normalizePrompt(item).pinned === true;
-}
-
-function getPromptMenuTitle(item) {
-  const prompt = normalizePrompt(item);
-  const label = prompt.remark || prompt.text;
-  return label.length > 30 ? label.substring(0, 27) + '...' : label;
-}
-
-function notify(message) {
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: 'icons/icon48.png',
-    title: 'Easy Prompt',
-    message
-  });
-}
-
-function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
-}
-
-const debouncedCreateContextMenus = debounce(createContextMenus, 100);
+const api = globalThis.browser ?? chrome;
 
 const LEGACY_HOST_ORIGINS = [
   'https://chat.openai.com/*',
@@ -71,45 +22,6 @@ const LEGACY_HOST_ORIGINS = [
   'https://www.groq.com/*'
 ];
 
-function migrateLegacyHostPermissions() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get(['migratedHostsV1'], (result) => {
-      if (result.migratedHostsV1) {
-        resolve();
-        return;
-      }
-      chrome.permissions.remove({ origins: LEGACY_HOST_ORIGINS }, () => {
-        chrome.storage.local.set({ migratedHostsV1: true }, resolve);
-      });
-    });
-  });
-}
-
-function promptsNeedNormalize(raw) {
-  return raw.some((item) => {
-    if (typeof item === 'string') return true;
-    if (!item || typeof item !== 'object') return true;
-    if (typeof item.text !== 'string') return true;
-    if (typeof item.remark !== 'string') return true;
-    if (typeof item.pinned !== 'boolean') return true;
-    return false;
-  });
-}
-
-function ensureNormalizedPrompts() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get(['prompts'], (result) => {
-      const raw = result.prompts || [];
-      const normalized = raw.map(normalizePrompt).filter((p) => p.text);
-      if (promptsNeedNormalize(raw) || normalized.length !== raw.length) {
-        chrome.storage.local.set({ prompts: normalized }, () => resolve(normalized));
-      } else {
-        resolve(normalized);
-      }
-    });
-  });
-}
-
 const DEFAULT_PROMPTS = [
   {
     text: '开局一个碗，结局一根绳。发挥你的想象力，撰写一段波澜壮阔的关于一个王朝兴衰的历史故事',
@@ -123,204 +35,282 @@ const DEFAULT_PROMPTS = [
   }
 ];
 
-async function bootstrap() {
-  await migrateLegacyHostPermissions();
+function normalize(item) {
+  if (typeof item === 'string') item = { text: item };
+  const { text, remark = '', pinned = true } = item ?? {};
+  if (typeof text !== 'string' || !text.trim() ||
+      typeof remark !== 'string' || typeof pinned !== 'boolean') {
+    throw new Error('Invalid prompt. Check the text, remark and pinned fields.');
+  }
+  return { text, remark, pinned };
+}
 
-  const result = await new Promise((resolve) => {
-    chrome.storage.local.get(['prompts'], resolve);
+function newItem(item) {
+  return { ...normalize(item), id: crypto.randomUUID() };
+}
+
+// Serialize every read-modify-write, including saves from the context menu.
+let pending = Promise.resolve();
+function run(action) {
+  const result = pending.then(() => applyAction(action));
+  pending = result.catch(() => {});
+  return result;
+}
+
+async function applyAction(action) {
+  const { prompts: raw = DEFAULT_PROMPTS } = await api.storage.local.get('prompts');
+  let changed = false;
+  const seen = new Set();
+  let expectedIds = action.ids;
+  let prompts;
+  try {
+    prompts = raw.map(normalize);
+  } catch {
+    // Only a confirmed replacement from the recovery screen may overwrite invalid data.
+    if (action.type !== 'replace' || action.ids !== null) {
+      throw new Error('Invalid saved data. Export a backup, then use Import → Replace to restore a valid file.');
+    }
+    prompts = [];
+    expectedIds = [];
+  }
+  prompts.forEach((item, i) => {
+    const id = raw[i].id;
+    if (typeof id !== 'string' || !id || seen.has(id) || typeof raw[i].pinned !== 'boolean') {
+      item.id = crypto.randomUUID();
+      changed = true;
+    } else {
+      item.id = id;
+    }
+    seen.add(item.id);
   });
 
-  if (!result.prompts) {
-    await new Promise((resolve) => {
-      chrome.storage.local.set({ prompts: DEFAULT_PROMPTS }, resolve);
-    });
-  } else {
-    await ensureNormalizedPrompts();
+  const result = {};
+  const conflict = new Error('The list changed. Reopen the item and try again.');
+  switch (action.type) {
+    case 'list':
+      if (changed) await api.storage.local.set({ prompts });
+      return prompts;
+    case 'add': {
+      const item = newItem({ ...action.item, pinned: false });
+      prompts.push(item);
+      result.id = item.id;
+      break;
+    }
+    case 'edit':
+    case 'pin':
+    case 'delete': {
+      const index = prompts.findIndex(p => p.id === action.id);
+      if (index < 0) throw conflict;
+      const item = prompts[index];
+      // A changed item gets a new ID so stale menus and dialogs cannot target it.
+      if (action.type === 'delete') prompts.splice(index, 1);
+      if (action.type === 'edit') prompts[index] = newItem({ ...action.item, pinned: item.pinned });
+      if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
+      break;
+    }
+    case 'move': {
+      const index = prompts.findIndex(p => p.id === action.id);
+      const target = prompts.findIndex(p => p.id === action.target);
+      if (index < 0 || target < 0) throw conflict;
+      const [moved] = prompts.splice(index, 1);
+      prompts.splice(target, 0, moved);
+      break;
+    }
+    case 'append':
+    case 'replace': {
+      if (!Array.isArray(action.items) || !action.items.length) throw new Error('No prompts to import.');
+      const imported = action.items.map((item, i) => {
+        try {
+          return newItem(item);
+        } catch {
+          throw new Error('Invalid prompt at item ' + (i + 1) + '. Nothing was imported.');
+        }
+      });
+      if (action.type === 'replace') {
+        if (prompts.length !== expectedIds?.length || prompts.some((p, i) => p.id !== expectedIds[i])) {
+          throw conflict;
+        }
+        prompts = imported;
+        break;
+      }
+      const key = p => JSON.stringify([p.text, p.remark, p.pinned]);
+      const keys = new Set(prompts.map(key));
+      for (const item of imported) {
+        const value = key(item);
+        if (keys.has(value)) continue;
+        prompts.push(item);
+        keys.add(value);
+      }
+      result.added = prompts.length - raw.length;
+      if (!changed && !result.added) return result;
+      break;
+    }
+    default:
+      throw new Error('Unknown action');
   }
-
-  await createContextMenus();
+  await api.storage.local.set({ prompts });
+  return result;
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  bootstrap();
+chrome.runtime.onMessage.addListener((action, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
+  run(action).then(
+    reply,
+    error => reply({ error: error.message })
+  );
+  return true;
 });
 
-chrome.runtime.onStartup.addListener(() => {
-  bootstrap();
-});
-
-function isInjectableTab(tab) {
-  if (!tab || !tab.id || !tab.url) return false;
-  return !tab.url.startsWith('chrome://') &&
-    !tab.url.startsWith('chrome-extension://') &&
-    !tab.url.startsWith('edge://') &&
-    !tab.url.startsWith('about:');
+async function bootstrap() {
+  const { migratedHostsV1 } = await api.storage.local.get('migratedHostsV1');
+  if (!migratedHostsV1) {
+    try {
+      await api.permissions.remove({ origins: LEGACY_HOST_ORIGINS });
+      await api.storage.local.set({ migratedHostsV1: true });
+    } catch (error) {
+      console.error('Could not migrate permissions', error);
+    }
+  }
+  scheduleMenus();
 }
+
+chrome.runtime.onInstalled.addListener(bootstrap);
+chrome.runtime.onStartup.addListener(bootstrap);
 
 function insertTextIntoActiveElement(text) {
-  const activeElement = document.activeElement;
-  if (!activeElement) return false;
-
-  const isEditable = activeElement.isContentEditable ||
-    activeElement.tagName === 'INPUT' ||
-    activeElement.tagName === 'TEXTAREA';
-  if (!isEditable) return false;
-
-  activeElement.focus();
-
-  if (activeElement.isContentEditable) {
-    const inserted = document.execCommand('insertText', false, text);
-    if (!inserted) {
-      const selection = window.getSelection();
-      if (selection && selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        range.deleteContents();
-        const node = document.createTextNode(text);
-        range.insertNode(node);
-        range.setStartAfter(node);
-        range.collapse(true);
-        selection.removeAllRanges();
-        selection.addRange(range);
-      } else {
-        activeElement.textContent = (activeElement.textContent || '') + text;
-      }
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  if (!el) return false;
+  if (el.isContentEditable) {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (range && !el.contains(range.commonAncestorContainer)) return false;
+    if (document.execCommand?.('insertText', false, text)) return true;
+    const node = document.createTextNode(text);
+    if (range) {
+      range.deleteContents();
+      range.insertNode(node);
+    } else {
+      el.append(node);
     }
-    activeElement.dispatchEvent(new InputEvent('input', {
-      bubbles: true,
-      cancelable: true,
-      inputType: 'insertText',
-      data: text
-    }));
-    activeElement.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
+    selection?.collapse(node, node.length);
+  } else {
+    const input = el.tagName === 'INPUT' && ['text', 'search', 'url', 'tel', 'email'].includes(el.type);
+    if ((!input && el.tagName !== 'TEXTAREA') || el.readOnly || el.disabled) return false;
+    text = text.replace(/\r\n?/g, '\n');
+    if (input) text = text.replace(/\n/g, '');
+    if (!text) return false;
+    // Email fields do not expose selectionStart. Let the browser replace the selection.
+    if (el.selectionStart === null) {
+      if (el.maxLength >= 0 && el.value.length + text.length > el.maxLength) return false;
+      return document.execCommand?.('insertText', false, text) === true;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const value = el.value.slice(0, start) + text + el.value.slice(end);
+    if (el.maxLength >= 0 && value.length > el.maxLength) return false;
+    el.value = value;
+    el.setSelectionRange(start + text.length, start + text.length);
   }
-
-  const start = activeElement.selectionStart ?? activeElement.value.length;
-  const end = activeElement.selectionEnd ?? activeElement.value.length;
-  const value = activeElement.value || '';
-  activeElement.value = value.slice(0, start) + text + value.slice(end);
-  const caret = start + text.length;
-  try {
-    activeElement.selectionStart = activeElement.selectionEnd = caret;
-  } catch (_) {
-    // some inputs disallow selection
-  }
-  activeElement.dispatchEvent(new Event('input', { bubbles: true }));
-  activeElement.dispatchEvent(new Event('change', { bubbles: true }));
+  el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+function notify(message) {
+  return api.notifications.create({
+    type: 'basic', iconUrl: 'icons/icon48.png', title: 'Easy Prompt', message
+  });
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     if (info.menuItemId === 'savePrompt') {
-      const selectedText = info.selectionText;
-      if (!selectedText) return;
-      chrome.storage.local.get(['prompts'], (result) => {
-        const prompts = (result.prompts || []).map(normalizePrompt);
-        prompts.push({ text: selectedText, remark: '', pinned: false });
-        chrome.storage.local.set({ prompts }, () => {
-          notify('Saved as notepad (pin to enable insert)');
-        });
-      });
-      return;
+      if (!info.selectionText?.trim()) return;
+      await run({ type: 'add', item: { text: info.selectionText } });
+      return notify('Saved as notepad (pin to enable insert)');
     }
-
-    if (!info.menuItemId.startsWith('insert_prompt_')) return;
-
-    const index = parseInt(info.menuItemId.replace('insert_prompt_', ''), 10);
-    chrome.storage.local.get(['prompts'], (result) => {
-      const prompts = result.prompts || [];
-      const item = normalizePrompt(prompts[index]);
-      if (!item.pinned) {
-        notify('Pin this item first to insert into websites');
-        return;
-      }
-      if (!item.text) return;
-      if (!isInjectableTab(tab)) {
-        notify('Cannot insert text in this page');
-        return;
-      }
-
-      chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: insertTextIntoActiveElement,
-        args: [item.text]
-      }).then((results) => {
-        if (!results || !results[0] || results[0].result !== true) {
-          notify('Focus an input box, then try Insert Prompt again');
-        }
-      }).catch((error) => {
-        console.error('Failed to execute script:', error);
-        notify('Cannot insert text in this page');
-      });
+    const prefix = 'insert_prompt_';
+    if (!String(info.menuItemId).startsWith(prefix)) return;
+    const id = info.menuItemId.slice(prefix.length);
+    const prompts = await run({ type: 'list' });
+    const item = prompts.find(p => p.id === id && p.pinned);
+    if (!item) return notify('This prompt changed. Open the menu again.');
+    const [result] = await api.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
+      func: insertTextIntoActiveElement,
+      args: [item.text]
     });
+    if (!result?.result) return notify('Focus an editable text box with enough space and try again.');
   } catch (error) {
-    console.error('Error in context menu click handler:', error);
+    console.error(error);
+    return notify(info.menuItemId === 'savePrompt' ? 'Could not save the prompt.' : 'Cannot insert text on this page.');
   }
 });
 
-chrome.storage.onChanged.addListener((changes, namespace) => {
-  if (namespace === 'local' && changes.prompts) {
-    debouncedCreateContextMenus();
+function menuCall(method, ...args) {
+  return new Promise((resolve, reject) => {
+    chrome.contextMenus[method](...args, () => {
+      const error = chrome.runtime.lastError;
+      if (error) reject(new Error(error.message));
+      else resolve();
+    });
+  });
+}
+
+function menuTitle(text) {
+  const chars = Array.from(text.trim().replace(/\s+/g, ' '));
+  return chars.length > 30 ? chars.slice(0, 27).join('') + '...' : chars.join('');
+}
+
+async function rebuildMenus() {
+  const prompts = await run({ type: 'list' });
+  await menuCall('removeAll');
+  await menuCall('create', { id: 'savePrompt', title: 'Save to Easy Prompt', contexts: ['selection'] });
+  const pinned = prompts.filter(p => p.pinned);
+  if (!pinned.length) return;
+  await menuCall('create', { id: 'insertPromptParent', title: 'Insert Prompt', contexts: ['editable'] });
+  // Tags and truncated titles can match. Include a numbered preview only on collisions.
+  const titles = pinned.map(item => menuTitle(item.remark.trim() || item.text));
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const title of titles) {
+    if (seen.has(title)) duplicates.add(title);
+    seen.add(title);
   }
-});
-
-async function createContextMenus() {
-  try {
-    await new Promise((resolve) => {
-      chrome.contextMenus.removeAll(() => resolve());
+  for (const [i, item] of pinned.entries()) {
+    const label = titles[i];
+    const prefix = item.remark.trim() ? label + ' · ' : '';
+    await menuCall('create', {
+      id: 'insert_prompt_' + item.id,
+      parentId: 'insertPromptParent',
+      title: duplicates.has(label) ? menuTitle((i + 1) + '. ' + prefix + item.text) : label,
+      contexts: ['editable']
     });
-
-    const result = await new Promise((resolve) => {
-      chrome.storage.local.get(['prompts'], resolve);
-    });
-    const prompts = result.prompts || [];
-
-    const createMenu = (options) => new Promise((resolve) => {
-      chrome.contextMenus.create(options, resolve);
-    });
-
-    await createMenu({
-      id: 'savePrompt',
-      title: 'Save to Easy Prompt',
-      contexts: ['selection']
-    });
-
-    const pinnedIndexes = [];
-    for (let i = 0; i < prompts.length; i++) {
-      if (isPinnedPrompt(prompts[i]) && getPromptText(prompts[i])) {
-        pinnedIndexes.push(i);
-      }
-    }
-
-    if (pinnedIndexes.length > 0) {
-      await createMenu({
-        id: 'insertPromptParent',
-        title: 'Insert Prompt',
-        contexts: ['editable']
-      });
-
-      for (const i of pinnedIndexes) {
-        await createMenu({
-          id: `insert_prompt_${i}`,
-          parentId: 'insertPromptParent',
-          title: getPromptMenuTitle(prompts[i]),
-          contexts: ['editable']
-        });
-      }
-    }
-  } catch (error) {
-    console.error('Error creating context menus:', error);
   }
 }
 
-chrome.permissions.onAdded.addListener((permissions) => {
-  console.log('Permissions added:', permissions);
-});
+let updating = false;
+let dirty = false;
+async function scheduleMenus() {
+  dirty = true;
+  if (updating) return;
+  updating = true;
+  while (dirty) {
+    dirty = false;
+    try {
+      await rebuildMenus();
+    } catch (error) {
+      console.error('Could not update menus', error);
+    }
+  }
+  updating = false;
+}
 
-chrome.permissions.onRemoved.addListener((permissions) => {
-  console.log('Permissions removed:', permissions);
+chrome.storage.onChanged.addListener(({ prompts }, area) => {
+  if (area !== 'local' || !prompts) return;
+  const pinnedIds = items => Array.isArray(items) && items.filter(item => item?.pinned).map(item => item.id);
+  if (JSON.stringify(pinnedIds(prompts.oldValue)) !== JSON.stringify(pinnedIds(prompts.newValue))) {
+    scheduleMenus();
+  }
 });
-
-// Service worker wake: keep menus in sync without rebuilding on every tab switch
-bootstrap();

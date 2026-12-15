@@ -1,630 +1,360 @@
-const newPromptInput = document.getElementById('new-prompt');
-const newRemarkInput = document.getElementById('new-remark');
-const addButton = document.getElementById('add-btn');
-const promptList = document.getElementById('prompt-list');
-
-// 兼容旧数据：字符串 / 无 pinned 字段 -> { text, remark, pinned }
-// 缺省 pinned=true，避免旧条目突然无法插入；新建默认 false（记事本）
-function normalizePrompt(item) {
-  if (typeof item === 'string') {
-    return { text: item, remark: '', pinned: true };
-  }
-  if (item && typeof item === 'object') {
-    return {
-      text: typeof item.text === 'string' ? item.text : String(item.text || ''),
-      remark: typeof item.remark === 'string' ? item.remark : '',
-      pinned: typeof item.pinned === 'boolean' ? item.pinned : true
-    };
-  }
-  return { text: '', remark: '', pinned: false };
-}
+const api = globalThis.browser ?? chrome;
+const $ = selector => document.querySelector(selector);
+const newPrompt = $('#new-prompt');
+const newRemark = $('#new-remark');
+const list = $('#prompt-list');
+const search = $('#search-input');
+const filter = $('#pin-filter');
+const template = $('#prompt-template');
+const noHover = matchMedia('(hover: none)');
+const rowCache = new WeakMap();
+let prompts = [];
+let loadError;
+let dragging;
+let addedId;
 
 function showToast(message, isError = false) {
+  $('.toast')?.remove();
   const toast = document.createElement('div');
   toast.className = isError ? 'toast error' : 'toast';
+  toast.setAttribute('role', isError ? 'alert' : 'status');
   toast.textContent = message;
-  document.body.appendChild(toast);
-  toast.addEventListener('animationend', () => {
-    if (toast.parentNode) document.body.removeChild(toast);
-  });
+  ($('dialog[open]') || document.body).append(toast);
+  setTimeout(() => toast.remove(), 1900);
 }
 
-function promptsNeedNormalize(raw) {
-  return raw.some((item) => {
-    if (typeof item === 'string') return true;
-    if (!item || typeof item !== 'object') return true;
-    if (typeof item.text !== 'string') return true;
-    if (typeof item.remark !== 'string') return true;
-    if (typeof item.pinned !== 'boolean') return true;
-    return false;
-  });
+async function send(action) {
+  const response = await api.runtime.sendMessage(action);
+  if (response.error) throw new Error(response.error);
+  return response;
 }
 
-let searchQuery = '';
-
-// Add keyboard shortcuts
-newPromptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.ctrlKey) {
-    addButton.click();  // 只在 Ctrl+Enter 时保存
+async function save(button, action, onSuccess) {
+  if (button.disabled) return;
+  const dialog = button.closest('dialog');
+  const controls = dialog ? dialog.querySelectorAll('button, input, textarea') : [button];
+  for (const control of controls) control.disabled = true;
+  try {
+    const result = await send(action);
+    onSuccess?.(result);
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    for (const control of controls) control.disabled = false;
   }
+}
+
+async function refresh() {
+  try {
+    prompts = await send({ type: 'list' });
+    loadError = null;
+  } catch (error) {
+    prompts = [];
+    loadError = error.message;
+  }
+  render();
+}
+
+api.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.prompts) refresh();
 });
 
-newRemarkInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.ctrlKey) {
-    e.preventDefault();
-    addButton.click();
-  }
-});
+// Storage notifications and the save reply may arrive in either order.
+function revealAdded() {
+  if (!addedId) return;
+  const item = prompts.find(p => p.id === addedId);
+  if (!item) return;
+  const row = rowCache.get(item);
+  if (row === list.lastElementChild) list.scrollTop = list.scrollHeight;
+  else if (row?.isConnected) row.scrollIntoView({ block: 'nearest' });
+  else showToast('Saved to unpinned items');
+  addedId = null;
+}
 
-// Load prompts from storage
-function loadPrompts() {
-  chrome.storage.local.get(['prompts'], (result) => {
-    const raw = result.prompts || [];
-    const prompts = raw.map(normalizePrompt).filter((p) => p.text);
-    const finish = () => {
-      promptList.innerHTML = '';
-      const q = searchQuery.trim().toLowerCase();
-      const filtering = q.length > 0;
-      prompts.forEach((prompt, index) => {
-        if (filtering) {
-          const hay = `${prompt.text} ${prompt.remark}`.toLowerCase();
-          if (!hay.includes(q)) return;
-        }
-        addPromptToUI(prompt, index, { draggable: !filtering });
-      });
+function render() {
+  dragging?.classList.remove('dragging');
+  dragging = null;
+  const query = search.value.trim().toLowerCase();
+  const canDrag = !query && filter.value === 'all';
+  const rows = [];
+  for (const item of prompts) {
+    if (filter.value === 'pinned' && !item.pinned) continue;
+    if (filter.value === 'unpinned' && item.pinned) continue;
+    if (query && !(item.text + ' ' + item.remark).toLowerCase().includes(query)) continue;
+    let row = rowCache.get(item);
+    if (!row) {
+      row = makeRow(item);
+      rowCache.set(item, row);
+    }
+    if (row.getAttribute('draggable') !== String(canDrag)) row.draggable = canDrag;
+    rows.push(row);
+  }
+
+  if (!rows.length) {
+    const empty = document.createElement('li');
+    empty.className = 'prompt-list-empty';
+    empty.textContent = loadError || (prompts.length ? 'No matches' : 'No prompts yet');
+    rows.push(empty);
+  }
+  if (list.childElementCount !== rows.length || rows.some((row, i) => list.children[i] !== row)) {
+    list.replaceChildren(...rows);
+  }
+  revealAdded();
+}
+
+// Map the full label to one of 12 hues, independent of list order and pin state.
+function remarkHue(label) {
+  let hash = 0;
+  for (const char of label.normalize()) {
+    hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  }
+  return (hash % 12) * 30 + 10;
+}
+
+function makeRow(item) {
+  const row = template.content.firstElementChild.cloneNode(true);
+  row.dataset.id = item.id;
+  if (noHover.matches) row.tabIndex = -1;
+  row.classList.toggle('is-pinned', item.pinned);
+  const text = row.querySelector('.prompt-text');
+  text.textContent = item.text;
+  const remark = row.querySelector('.prompt-remark');
+  remark.textContent = item.remark.trim();
+  remark.hidden = !remark.textContent;
+  if (!remark.hidden) remark.style.setProperty('--remark-hue', remarkHue(remark.textContent));
+  text.title = remark.hidden ? item.text : remark.textContent + '\n' + item.text;
+
+  const pin = row.querySelector('.pin-btn');
+  pin.title = item.pinned ? 'Pinned: click to unpin' : 'Notepad only — pin to enable insert';
+  pin.setAttribute('aria-pressed', String(item.pinned));
+  pin.onclick = () => save(pin, { type: 'pin', id: item.id }, () =>
+    showToast(item.pinned ? 'Unpinned — notepad only' : 'Pinned — can insert into websites'));
+
+  row.querySelector('.copy-btn').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(item.text);
+      showToast('Copied to clipboard!');
+    } catch {
+      showToast('Could not copy to clipboard.', true);
+    }
+  };
+  row.querySelector('.prompt-content').ondblclick = row.querySelector('.edit-btn').onclick = () => edit(item);
+  row.querySelector('.delete-btn').onclick = () => {
+    const dialog = $('#delete');
+    const button = dialog.querySelector('.confirm-delete');
+    button.onclick = () => save(button, { type: 'delete', id: item.id }, () => dialog.close());
+    dialog.showModal();
+  };
+  return row;
+}
+
+function saveShortcut(event) {
+  if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.querySelector('.save, #add-btn').click();
+  }
+}
+
+$('#composer-panel').onkeydown = $('#edit').onkeydown = saveShortcut;
+$('#add-btn').onclick = () => {
+  const text = newPrompt.value;
+  const remark = newRemark.value;
+  if (!text.trim()) return newPrompt.focus();
+  save($('#add-btn'), { type: 'add', item: { text, remark: remark.trim() } }, ({ id }) => {
+    if (newPrompt.value === text && newRemark.value === remark) {
+      newPrompt.value = newRemark.value = '';
+    }
+    addedId = id;
+    revealAdded();
+  });
+};
+
+function edit(item) {
+  const dialog = $('#edit');
+  const text = dialog.querySelector('textarea');
+  const remark = dialog.querySelector('input');
+  const button = dialog.querySelector('.save');
+  text.value = item.text;
+  remark.value = item.remark;
+  // Form controls normalize line endings. Preserve the original value of untouched fields.
+  const initialText = text.value;
+  const initialRemark = remark.value;
+  button.onclick = () => {
+    if (!text.value.trim()) return text.focus();
+    const edited = {
+      text: text.value === initialText ? item.text : text.value,
+      remark: remark.value === initialRemark ? item.remark : remark.value.trim()
     };
-
-    if (promptsNeedNormalize(raw) || prompts.length !== raw.length) {
-      chrome.storage.local.set({ prompts }, finish);
-    } else {
-      finish();
-    }
-  });
+    if (edited.text === item.text && edited.remark === item.remark) return dialog.close();
+    save(button, { type: 'edit', id: item.id, item: edited }, () => dialog.close());
+  };
+  dialog.showModal();
 }
 
-// Add prompt to UI
-function addPromptToUI(prompt, index, options = {}) {
-  const item = normalizePrompt(prompt);
-  const canDrag = options.draggable !== false;
-  const li = document.createElement('li');
-  li.className = 'prompt-item' + (item.pinned ? ' is-pinned' : '');
-  li.draggable = canDrag;
-  li.setAttribute('data-index', index);
-  
-  if (canDrag) {
-    li.addEventListener('dragstart', handleDragStart);
-    li.addEventListener('dragover', handleDragOver);
-    li.addEventListener('dragend', handleDragEnd);
-  } else {
-    li.classList.add('no-drag');
-  }
-
-  // Add drag handle
-  const dragHandle = document.createElement('div');
-  dragHandle.className = 'drag-handle';
-  dragHandle.innerHTML = '⋮⋮';  // 使用2组三点，形成6个点
-
-  const content = document.createElement('div');
-  content.className = 'prompt-content';
-
-  const textSpan = document.createElement('span');
-  textSpan.textContent = item.text;
-  textSpan.className = 'prompt-text';
-  textSpan.title = item.text;
-  content.appendChild(textSpan);
-
-  if (item.remark) {
-    const remarkSpan = document.createElement('span');
-    remarkSpan.className = 'prompt-remark';
-    remarkSpan.textContent = item.remark;
-    remarkSpan.title = item.remark;
-    content.appendChild(remarkSpan);
-  }
-
-  // Add double click to edit
-  content.addEventListener('dblclick', () => {
-    startEditing(item, index);
-  });
-
-  const actions = document.createElement('div');
-  actions.className = 'prompt-actions';
-
-  const pinButton = document.createElement('button');
-  pinButton.type = 'button';
-  pinButton.className = 'pin-btn icon-btn' + (item.pinned ? ' pinned' : '');
-  pinButton.textContent = '📌';
-  pinButton.title = item.pinned
-    ? 'Pinned: can insert into websites (click to unpin)'
-    : 'Notepad only — pin to enable insert';
-  pinButton.setAttribute('aria-pressed', item.pinned ? 'true' : 'false');
-  pinButton.onclick = (e) => {
-    e.stopPropagation();
-    togglePin(index);
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.onclose = () => dialog.querySelector('.toast')?.remove();
+  dialog.querySelector('.cancel').onclick = () => dialog.close();
+  dialog.oncancel = event => {
+    if (dialog.querySelector(':disabled')) event.preventDefault();
   };
-
-  const copyButton = document.createElement('button');
-  copyButton.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-    <path d="M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.242a2 2 0 0 0-.602-1.43L16.083 2.57A2 2 0 0 0 14.685 2H10a2 2 0 0 0-2 2z"/>
-    <path d="M16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/>
-  </svg>`;
-  copyButton.className = 'copy-btn icon-btn';
-  copyButton.title = 'Copy';
-  copyButton.onclick = () => {
-    navigator.clipboard.writeText(item.text);
-    showToast('Copied to clipboard!');
-  };
-
-  const editButton = document.createElement('button');
-  editButton.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>`;
-  editButton.className = 'edit-btn icon-btn';
-  editButton.title = 'Edit';
-  editButton.onclick = () => {
-    startEditing(item, index);
-  };
-
-  const deleteButton = document.createElement('button');
-  deleteButton.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-    <path d="M18 6L6 18"/>
-    <path d="M6 6l12 12"/>
-  </svg>`;
-  deleteButton.className = 'delete-btn icon-btn';
-  deleteButton.title = 'Delete';
-  deleteButton.onclick = () => {
-    showDeleteConfirm(index);
-  };
-
-  actions.appendChild(pinButton);
-  actions.appendChild(copyButton);
-  actions.appendChild(editButton);
-  actions.appendChild(deleteButton);
-
-  li.appendChild(dragHandle);
-  li.appendChild(content);
-  li.appendChild(actions);
-
-  promptList.appendChild(li);
-}
-
-// Function to handle edit mode
-function startEditing(prompt, index) {
-  const item = normalizePrompt(prompt);
-
-  // 创建模态框
-  const modal = document.createElement('div');
-  modal.className = 'modal';
-  
-  const modalContent = document.createElement('div');
-  modalContent.className = 'modal-content';
-  
-  const modalHeader = document.createElement('div');
-  modalHeader.className = 'modal-header';
-  modalHeader.textContent = 'Edit Prompt';
-  
-  const modalBody = document.createElement('div');
-  modalBody.className = 'modal-body';
-  modalBody.style.padding = '20px';  // 直接在元素上设置内边距
-  
-  // 创建新的文本框
-  const modalTextarea = document.createElement('textarea');
-  modalTextarea.className = 'modal-textarea';
-  modalTextarea.value = item.text;
-
-  const modalRemark = document.createElement('input');
-  modalRemark.type = 'text';
-  modalRemark.className = 'modal-remark';
-  modalRemark.placeholder = 'Remark (optional)';
-  modalRemark.maxLength = 100;
-  modalRemark.value = item.remark;
-  
-  modalBody.appendChild(modalTextarea);
-  modalBody.appendChild(modalRemark);
-  
-  const modalFooter = document.createElement('div');
-  modalFooter.className = 'modal-footer';
-  
-  const saveButton = document.createElement('button');
-  saveButton.textContent = 'Save';
-  saveButton.className = 'modal-btn save';
-  
-  const cancelButton = document.createElement('button');
-  cancelButton.textContent = 'Cancel';
-  cancelButton.className = 'modal-btn cancel';
-  
-  modalFooter.appendChild(cancelButton);
-  modalFooter.appendChild(saveButton);
-  
-  modalContent.appendChild(modalHeader);
-  modalContent.appendChild(modalBody);
-  modalContent.appendChild(modalFooter);
-  modal.appendChild(modalContent);
-  
-  document.body.appendChild(modal);
-  modalTextarea.focus();
-
-  // 保存编辑
-  function saveEdit() {
-    const newText = modalTextarea.value.trim();
-    const newRemark = modalRemark.value.trim();
-    if (!newText) {
-      return;
-    }
-    if (newText !== item.text || newRemark !== item.remark) {
-      updatePrompt(index, { text: newText, remark: newRemark, pinned: item.pinned });
-    }
-    document.body.removeChild(modal);
-  }
-
-  // 取消编辑
-  function cancelEdit() {
-    document.body.removeChild(modal);
-  }
-
-  // 添加事件监听器
-  saveButton.onclick = saveEdit;
-  cancelButton.onclick = cancelEdit;
-  
-  // ESC 键关闭模态框
-  function handleKeydown(e) {
-    if (e.key === 'Escape') {
-      cancelEdit();
-    } else if (e.key === 'Enter' && e.ctrlKey) {
-      saveEdit();
-    }
-  }
-  modalTextarea.onkeydown = handleKeydown;
-  modalRemark.onkeydown = handleKeydown;
-
-  // 点击模态框外部关闭
-  modal.onclick = (e) => {
-    if (e.target === modal) {
-      cancelEdit();
-    }
+  dialog.onclick = event => {
+    if (event.target === dialog && !dialog.querySelector(':disabled')) dialog.close();
   };
 }
 
-// Add new prompt — 默认记事本（未钉），钉住后才可网页插入
-addButton.onclick = () => {
-  const newText = newPromptInput.value.trim();
-  const newRemark = newRemarkInput.value.trim();
-  if (newText) {
-    chrome.storage.local.get(['prompts'], (result) => {
-      const prompts = result.prompts || [];
-      prompts.push({ text: newText, remark: newRemark, pinned: false });
-      chrome.storage.local.set({ prompts }, loadPrompts);
-    });
-    newPromptInput.value = '';
-    newRemarkInput.value = '';
+$('#composer-toggle').onclick = event => {
+  const button = event.currentTarget;
+  const collapsed = $('#composer-panel').toggleAttribute('hidden');
+  button.setAttribute('aria-expanded', String(!collapsed));
+  button.title = collapsed ? 'Show input' : 'Hide input';
+  button.setAttribute('aria-label', button.title);
+};
+search.oninput = filter.onchange = render;
+
+$('#import-btn').onclick = () => $('#import-file').click();
+$('#import-file').onchange = async event => {
+  const [file] = event.target.files;
+  if (!file) return;
+  event.target.value = '';
+  try {
+    const items = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+    if (!Array.isArray(items) || !items.length) throw new Error();
+    const dialog = $('#import');
+    const ids = loadError ? null : prompts.map(item => item.id);
+    for (const type of ['append', 'replace']) {
+      const button = dialog.querySelector('.import-' + type + '-btn');
+      button.onclick = () => save(button, { type, items, ids }, ({ added }) => {
+        dialog.close();
+        if (type === 'replace') showToast('Prompts replaced');
+        else showToast(added ? 'Added ' + added + ' of ' + items.length : 'All prompts already saved');
+      });
+    }
+    dialog.showModal();
+  } catch {
+    showToast('Choose a readable JSON file with a non-empty array of prompts.', true);
   }
 };
 
-// Update prompt
-function updatePrompt(index, newPrompt) {
-  chrome.storage.local.get(['prompts'], (result) => {
-    const prompts = result.prompts || [];
-    prompts[index] = normalizePrompt(newPrompt);
-    chrome.storage.local.set({ prompts }, loadPrompts);
-  });
-}
-
-function togglePin(index) {
-  chrome.storage.local.get(['prompts'], (result) => {
-    const prompts = result.prompts || [];
-    if (!prompts[index]) return;
-    const item = normalizePrompt(prompts[index]);
-    item.pinned = !item.pinned;
-    prompts[index] = item;
-    chrome.storage.local.set({ prompts }, () => {
-      loadPrompts();
-      showToast(item.pinned ? 'Pinned — can insert into websites' : 'Unpinned — notepad only');
-    });
-  });
-}
-
-// Delete prompt
-function deletePrompt(index) {
-  chrome.storage.local.get(['prompts'], (result) => {
-    const prompts = result.prompts || [];
-    prompts.splice(index, 1);
-    chrome.storage.local.set({ prompts }, loadPrompts);
-  });
-}
-
-// Add event listeners after DOM content is loaded
-document.addEventListener('DOMContentLoaded', () => {
-  const importBtn = document.getElementById('import-btn');
-  const exportBtn = document.getElementById('export-btn');
-  const importFile = document.getElementById('import-file');
-  const settingsBtn = document.getElementById('settings-btn');
-  const searchInput = document.getElementById('search-input');
-
-  if (searchInput) {
-    searchInput.addEventListener('input', () => {
-      searchQuery = searchInput.value || '';
-      loadPrompts();
-    });
-  }
-
-  settingsBtn.addEventListener('click', () => {
-    const homeContainer = document.querySelector('.home-container');
-    const permissionsContainer = document.querySelector('.permissions-container');
-    
-    if (homeContainer.classList.contains('active')) {
-      homeContainer.classList.remove('active');
-      permissionsContainer.classList.add('active');
-    } else {
-      permissionsContainer.classList.remove('active');
-      homeContainer.classList.add('active');
-    }
-  });
-
-  importBtn.addEventListener('click', () => {
-    importFile.click();
-  });
-
-  exportBtn.addEventListener('click', exportPrompts);
-
-  importFile.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      importPrompts(file);
-      e.target.value = '';
-    }
-  });
-
-  const PERMISSION_ORIGINS = ['<all_urls>'];
-
-  function updatePermissionStatus() {
-    chrome.permissions.contains({ origins: PERMISSION_ORIGINS }, (result) => {
-      const stateText = document.getElementById('permission-state-text');
-      if (stateText) {
-        stateText.textContent = result ? 'Permission Status: Granted' : 'Permission Status: Not Granted';
-      }
-    });
-  }
-
-  document.getElementById('request-permissions').addEventListener('click', () => {
-    chrome.permissions.request({ origins: ['<all_urls>'] }, (granted) => {
-      showToast(granted ? 'Permissions granted successfully!' : 'Permissions request was denied', !granted);
-      updatePermissionStatus();
-    });
-  });
-
-  document.getElementById('check-permissions').addEventListener('click', () => {
-    chrome.permissions.contains({ origins: PERMISSION_ORIGINS }, (result) => {
-      showToast(result ? 'Permissions are already granted' : 'Permissions are not granted yet');
-      updatePermissionStatus();
-    });
-  });
-
-  document.getElementById('remove-permissions').addEventListener('click', () => {
-    chrome.permissions.remove({ origins: PERMISSION_ORIGINS }, (removed) => {
-      showToast(removed ? 'Permissions removed successfully' : 'Failed to remove permissions', !removed);
-      updatePermissionStatus();
-    });
-  });
-
-  updatePermissionStatus();
-});
-
-function dedupeByText(list) {
-  const seen = new Set();
-  return list.filter((item) => {
-    if (!item.text || seen.has(item.text)) return false;
-    seen.add(item.text);
-    return true;
-  });
-}
-
-// Export prompts function
-function exportPrompts() {
-  chrome.storage.local.get(['prompts'], (result) => {
-    const prompts = (result.prompts || []).map(normalizePrompt);
-    const blob = new Blob([JSON.stringify(prompts, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    
-    const date = new Date();
-    const dateStr = date.toISOString().split('T')[0];
-    
+$('#export-btn').onclick = async () => {
+  try {
+    const items = loadError
+      ? (await api.storage.local.get('prompts')).prompts
+      : (await send({ type: 'list' })).map(({ text, remark, pinned }) => ({ text, remark, pinned }));
+    if (items === undefined) throw new Error('No saved data to export.');
+    const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `easy-prompts-${dateStr}.json`;
+    a.href = URL.createObjectURL(blob);
+    a.download = 'easy-prompts-' + new Date().toISOString().slice(0, 10) + '.json';
     a.click();
-    
-    URL.revokeObjectURL(url);
-  });
-}
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+};
 
-function showImportModeDialog(onChoose) {
-  const modal = document.createElement('div');
-  modal.className = 'modal confirm-modal';
+// Preview the move locally. Escape or dropping outside the list cancels it.
+list.ondragstart = event => {
+  const row = event.target.closest('.prompt-item[draggable="true"]');
+  if (!row) return;
+  dragging = row;
+  row.classList.add('dragging');
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', '');
+};
+list.ondragover = event => {
+  if (!dragging) return;
+  event.preventDefault();
+  const row = event.target.closest('.prompt-item');
+  if (row === dragging) return;
+  if (!row) {
+    const next = Array.from(list.children).find(child => child.getBoundingClientRect().top > event.clientY);
+    list.insertBefore(dragging, next ?? null);
+    return;
+  }
+  const rect = row.getBoundingClientRect();
+  list.insertBefore(dragging, event.clientY < rect.top + rect.height / 2 ? row : row.nextSibling);
+};
+list.ondrop = async event => {
+  if (!dragging) return;
+  event.preventDefault();
+  const id = dragging.dataset.id;
+  const target = prompts[Array.from(list.children).indexOf(dragging)].id;
+  dragging.classList.remove('dragging');
+  dragging = null;
+  if (id === target) return;
+  try {
+    await send({ type: 'move', id, target });
+  } catch (error) {
+    render();
+    showToast(error.message, true);
+  }
+};
+list.ondragend = () => {
+  if (dragging) render();
+};
 
-  const modalContent = document.createElement('div');
-  modalContent.className = 'modal-content';
+const settings = $('#settings');
+const access = $('#site-access');
+const retry = $('#permission-retry');
+const permissionStatus = $('#permission-state-text');
+const allSites = { origins: ['<all_urls>'] };
+let updatingAccess = false;
 
-  const modalBody = document.createElement('div');
-  modalBody.className = 'modal-body';
-  modalBody.innerHTML = 'Import mode?<br><span style="font-size:13px;color:#888;">Append keeps existing items; Replace overwrites all.</span>';
+$('#settings-btn').onclick = () => {
+  settings.showModal();
+  updateAccess();
+};
+retry.onclick = () => updateAccess();
+access.onclick = () => updateAccess(access.getAttribute('aria-checked') !== 'true');
 
-  const modalFooter = document.createElement('div');
-  modalFooter.className = 'modal-footer import-mode-footer';
-
-  const cancelButton = document.createElement('button');
-  cancelButton.textContent = 'Cancel';
-  cancelButton.onclick = () => document.body.removeChild(modal);
-
-  const appendButton = document.createElement('button');
-  appendButton.textContent = 'Append';
-  appendButton.className = 'import-append-btn';
-  appendButton.onclick = () => {
-    document.body.removeChild(modal);
-    onChoose('append');
-  };
-
-  const replaceButton = document.createElement('button');
-  replaceButton.textContent = 'Replace';
-  replaceButton.className = 'import-replace-btn';
-  replaceButton.onclick = () => {
-    document.body.removeChild(modal);
-    onChoose('replace');
-  };
-
-  modalFooter.appendChild(cancelButton);
-  modalFooter.appendChild(appendButton);
-  modalFooter.appendChild(replaceButton);
-  modalContent.appendChild(modalBody);
-  modalContent.appendChild(modalFooter);
-  modal.appendChild(modalContent);
-  document.body.appendChild(modal);
-
-  modal.onclick = (e) => {
-    if (e.target === modal) document.body.removeChild(modal);
-  };
-}
-
-// Import prompts function
-function importPrompts(file) {
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const parsed = JSON.parse(e.target.result);
-      if (!Array.isArray(parsed)) {
-        showToast('Invalid file format: expected a JSON array', true);
-        return;
-      }
-      const importedPrompts = parsed.map(normalizePrompt).filter((p) => p.text);
-      if (importedPrompts.length === 0) {
-        showToast('No valid prompts found in file', true);
-        return;
-      }
-
-      showImportModeDialog((mode) => {
-        chrome.storage.local.get(['prompts'], (result) => {
-          let next;
-          if (mode === 'replace') {
-            next = dedupeByText(importedPrompts);
-          } else {
-            const existingPrompts = (result.prompts || []).map(normalizePrompt);
-            next = dedupeByText([...existingPrompts, ...importedPrompts]);
-          }
-          chrome.storage.local.set({ prompts: next }, () => {
-            loadPrompts();
-            showToast(mode === 'replace' ? 'Prompts replaced successfully!' : 'Prompts appended successfully!');
-          });
-        });
-      });
-    } catch (error) {
-      showToast('Invalid file format', true);
+async function updateAccess(enable) {
+  if (updatingAccess) return;
+  updatingAccess = true;
+  access.setAttribute('aria-disabled', 'true');
+  retry.setAttribute('aria-disabled', 'true');
+  permissionStatus.className = '';
+  permissionStatus.textContent = enable === undefined ? 'Checking access…' : 'Updating access…';
+  let changeError = enable ? 'Could not turn on access. It is still off.' : 'Could not turn off access. It is still on.';
+  try {
+    if (enable === true && !await api.permissions.request(allSites)) {
+      changeError = 'Request declined. Access is off.';
     }
-  };
-  reader.readAsText(file);
-}
+    if (enable === false) await api.permissions.remove(allSites);
+  } catch {
+    // Read back the actual permission before reporting a failed change.
+  }
 
-// Show custom delete confirmation dialog
-function showDeleteConfirm(index) {
-  const modal = document.createElement('div');
-  modal.className = 'modal confirm-modal';
-  
-  const modalContent = document.createElement('div');
-  modalContent.className = 'modal-content';
-  
-  const modalBody = document.createElement('div');
-  modalBody.className = 'modal-body';
-  modalBody.textContent = 'Are you sure you want to delete this prompt?';
-  
-  const modalFooter = document.createElement('div');
-  modalFooter.className = 'modal-footer';
-  
-  const cancelButton = document.createElement('button');
-  cancelButton.textContent = 'Cancel';
-  cancelButton.onclick = () => {
-    document.body.removeChild(modal);
-  };
-  
-  const deleteButton = document.createElement('button');
-  deleteButton.textContent = 'Delete';
-  deleteButton.onclick = () => {
-    deletePrompt(index);
-    document.body.removeChild(modal);
-  };
-  
-  modalFooter.appendChild(cancelButton);
-  modalFooter.appendChild(deleteButton);
-  
-  modalContent.appendChild(modalBody);
-  modalContent.appendChild(modalFooter);
-  modal.appendChild(modalContent);
-  
-  document.body.appendChild(modal);
-
-  // 点击模态框外部关闭
-  modal.onclick = (e) => {
-    if (e.target === modal) {
-      document.body.removeChild(modal);
-    }
-  };
-}
-
-// 拖拽相关变量
-let dragStartIndex;
-let dragOverItem;
-
-// 添加拖拽事件处理函数
-function handleDragStart(e) {
-  dragStartIndex = parseInt(this.getAttribute('data-index'));
-  this.classList.add('dragging');
-  e.dataTransfer.effectAllowed = 'move';
-}
-
-function handleDragOver(e) {
-  e.preventDefault();
-  e.dataTransfer.dropEffect = 'move';
-  const item = e.target.closest('.prompt-item');
-  if (item && !item.classList.contains('dragging')) {
-    dragOverItem = item;
-    const items = [...promptList.querySelectorAll('.prompt-item:not(.dragging)')];
-    const draggedItem = promptList.querySelector('.dragging');
-    const draggedRect = draggedItem.getBoundingClientRect();
-    const mouseY = e.clientY;
-    
-    // 计算拖动项目应该放置的位置
-    const shouldGoAfter = items.reduce((closest, child) => {
-      const box = child.getBoundingClientRect();
-      const offset = mouseY - (box.top + box.height / 2);
-      if (offset < 0 && offset > closest.offset) {
-        return { offset, element: child };
-      } else {
-        return closest;
-      }
-    }, { offset: Number.NEGATIVE_INFINITY }).element;
-
-    if (shouldGoAfter) {
-      shouldGoAfter.parentNode.insertBefore(draggedItem, shouldGoAfter);
+  try {
+    const granted = await api.permissions.contains(allSites);
+    access.setAttribute('aria-checked', String(granted));
+    access.setAttribute('aria-disabled', 'false');
+    access.hidden = false;
+    if (document.activeElement === retry) access.focus();
+    retry.hidden = true;
+    if (enable !== undefined && granted !== enable) {
+      permissionStatus.className = 'error';
+      permissionStatus.textContent = changeError;
     } else {
-      promptList.appendChild(draggedItem);
+      permissionStatus.className = granted ? 'granted' : '';
+      permissionStatus.textContent = granted ? 'Access is on' : 'Access is off';
     }
+  } catch {
+    retry.hidden = false;
+    if (document.activeElement === access) retry.focus();
+    access.hidden = true;
+    permissionStatus.className = 'error';
+    permissionStatus.textContent = 'Could not check access. Try again.';
+  } finally {
+    retry.removeAttribute('aria-disabled');
+    updatingAccess = false;
   }
 }
 
-function handleDragEnd(e) {
-  e.preventDefault();
-  this.classList.remove('dragging');
-  
-  // 获取新的顺序并更新存储
-  const items = [...promptList.querySelectorAll('.prompt-item')];
-  chrome.storage.local.get(['prompts'], (result) => {
-    const prompts = (result.prompts || []).map(normalizePrompt);
-    const newPrompts = items.map((item) => {
-      const index = parseInt(item.getAttribute('data-index'), 10);
-      return prompts[index];
-    }).filter(Boolean);
-    chrome.storage.local.set({ prompts: newPrompts }, () => {
-      loadPrompts();
-    });
-  });
+function syncAccess() {
+  if (settings.open) updateAccess();
 }
 
-// Initialize
-loadPrompts();
+api.permissions.onAdded.addListener(syncAccess);
+api.permissions.onRemoved.addListener(syncAccess);
+
+refresh();

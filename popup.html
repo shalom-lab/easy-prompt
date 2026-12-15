@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Prompt Saver</title>
+  <title>Easy Prompt</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -13,61 +13,144 @@
     <div class="header-container">
       <div class="title-row">
         <h1>Easy Prompt</h1>
-        <a href="https://github.com/shalom-lab/easy-prompt" target="_blank" class="github-star">⭐</a>
+        <a href="https://github.com/shalom-lab/easy-prompt" target="_blank" class="github-star" aria-label="Easy Prompt on GitHub">⭐</a>
       </div>
       <nav class="nav-buttons">
         <div class="left-buttons">
-          <a href="https://shalom-lab.github.io/awesome-prompt/" target="_blank" class="btn-secondary btn-market">Market</a>
-          <button id="settings-btn" class="btn-secondary" title="Settings">⚙️</button>
+          <a href="https://shalom-lab.github.io/awesome-prompt/" target="_blank" class="btn-secondary btn-market" title="Market" aria-label="Market">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11v10h16V11M9 21v-6h6v6M2 9l2.5-6h15L22 9a3.33 3.33 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.33 3.33 0 0 1 2 9ZM8.67 9l.83-6m5 0 .83 6"/>
+            </svg>
+          </a>
+          <button id="settings-btn" class="btn-secondary" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 2h4l.6 2.5 1.9.8 2.2-1.4 2.8 2.8-1.4 2.2.8 1.9 2.1.5v3.4l-2.1.5-.8 1.9 1.4 2.2-2.8 2.8-2.2-1.4-1.9.8L14 24h-4l-.6-2.5-1.9-.8-2.2 1.4-2.8-2.8 1.4-2.2-.8-1.9-2.1-.5v-3.4l2.1-.5.8-1.9-1.4-2.2 2.8-2.8 2.2 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)"/>
+              <circle cx="12" cy="12" r="3.5"/>
+            </svg>
+          </button>
         </div>
         <div class="right-buttons">
           <input type="file" id="import-file" accept=".json" style="display: none;">
-          <button id="import-btn" class="btn-secondary">Import</button>
-          <button id="export-btn" class="btn-secondary">Export</button>
+          <button id="composer-toggle" class="btn-secondary" aria-expanded="true" aria-controls="composer-panel" aria-label="Hide input" title="Hide input">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <g class="eye-open">
+                <path d="M2 12Q6 4.5 12 4.5T22 12Q18 19.5 12 19.5T2 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </g>
+              <path class="eye-closed" d="M3 3l18 18M9.8 4.8Q17 3 22 12q-1 2-3 4M6 7Q3.5 9 2 12q5 9 14 7M10 10a3 3 0 0 0 4 4"/>
+            </svg>
+          </button>
+          <button id="import-btn" class="btn-secondary" title="Import" aria-label="Import">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 3v12m-5-5 5 5 5-5"/>
+            </svg>
+          </button>
+          <button id="export-btn" class="btn-secondary" title="Export" aria-label="Export">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 15V3M7 8l5-5 5 5"/>
+            </svg>
+          </button>
         </div>
       </nav>
     </div>
 
-    <div class="content-container">
-      <div class="home-container active">
-        <div class="input-container">
-          <textarea id="new-prompt" placeholder="Enter your prompt here... (Ctrl+V to paste, Ctrl+Enter to save)"></textarea>
-          <input type="text" id="new-remark" class="remark-input" placeholder="Remark (optional)" maxlength="100">
-          <p class="add-hint">New items are notepad-only. Click 📌 on a row to enable website insert.</p>
-        </div>
+    <div class="home-container">
+      <section id="composer-panel">
+        <textarea id="new-prompt" aria-label="New prompt" placeholder="Enter your prompt here... (Ctrl+V to paste, Ctrl+Enter to save)"></textarea>
+        <input type="text" id="new-remark" aria-label="Remark" class="remark-input" placeholder="Remark (optional)" maxlength="100">
+        <button id="add-btn">Add</button>
+      </section>
 
-        <div class="button-group">
-          <button id="add-btn">Add</button>
-        </div>
-
-        <div class="search-container">
-          <input type="search" id="search-input" class="search-input" placeholder="Search text or remark..." autocomplete="off">
-        </div>
-
-        <ul id="prompt-list"></ul>
+      <div class="search-container">
+        <input type="search" id="search-input" aria-label="Search text or remark" class="search-input" placeholder="Search text or remark..." autocomplete="off">
+        <select id="pin-filter" class="pin-filter" title="Filter by pin" aria-label="Filter by pin">
+          <option value="all">All</option>
+          <option value="pinned">Pinned</option>
+          <option value="unpinned">Unpinned</option>
+        </select>
       </div>
 
-      <div class="permissions-container">
-        <div class="permission-status">
-          <div id="permission-state-text">Permission Status: Not Granted </div>
-          <div class="permission-desc" style="margin-top:10px;">
-            Optional host access for broader insert support. Right-click insert often works with the built-in <code>activeTab</code> permission; grant below only if insert fails on some sites.<br>
-            <ul style="padding-left: 22px; margin: 8px 0 0 0; list-style: disc; color: #4a90e2; font-size: 14px;">
-              <li><b>Pinned prompts</b> can insert into website inputs via right-click</li>
-              <li><b>Unpinned items</b> stay notepad-only (save / copy / edit)</li>
-            </ul>
-            <span style="color:#888;font-size:13px;">Prompt management and clipboard copy never need this extra permission.</span>
-          </div>
-        </div>
-        <button id="request-permissions">Request Permissions</button>
-        <button id="check-permissions">Check Permissions</button>
-        <button id="remove-permissions">Remove Permissions</button>
-        <p style="text-align:left; color:#8a9aab; font-size:13px; margin-top:10px; margin-bottom:0;">
-          All features are open source and transparent at <a href="https://github.com/shalom-lab/easy-prompt" target="_blank" style="color:#4a90e2;text-decoration:underline;">shalom-lab/easy-prompt</a>. If you find Easy Prompt helpful, please consider giving us a ⭐ star.
-        </p>
-      </div>
+      <ul id="prompt-list"></ul>
     </div>
   </div>
+  <template id="prompt-template">
+    <li class="prompt-item">
+      <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+      <div class="prompt-content">
+        <span class="prompt-text"></span>
+        <span class="prompt-remark"></span>
+      </div>
+      <div class="prompt-actions">
+        <button class="pin-btn icon-btn" aria-label="Pin for insertion">📌</button>
+        <button class="copy-btn icon-btn" title="Copy" aria-label="Copy">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M8 4v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7.242a2 2 0 0 0-.602-1.43L16.083 2.57A2 2 0 0 0 14.685 2H10a2 2 0 0 0-2 2z"/>
+            <path d="M16 18v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2"/>
+          </svg>
+        </button>
+        <button class="edit-btn icon-btn" title="Edit" aria-label="Edit">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
+        <button class="delete-btn icon-btn" title="Delete" aria-label="Delete">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M18 6L6 18"/>
+            <path d="M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </li>
+  </template>
+
+  <dialog id="settings" class="modal-content" aria-labelledby="settings-title">
+    <div class="modal-header">
+      <span id="settings-title">Settings</span>
+      <button class="cancel btn-secondary" title="Back to prompts" aria-label="Back to prompts" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="permission-row">
+        <span id="permission-label">Access to all sites</span>
+        <button id="site-access" role="switch" aria-checked="false" aria-disabled="true"
+          aria-labelledby="permission-label" aria-describedby="permission-help"></button>
+        <button id="permission-retry" hidden>Retry</button>
+      </div>
+      <div id="permission-state-text" role="status"></div>
+      <p id="permission-help">Enable only if right-click insertion fails. Saving and copying prompts work without this access.</p>
+    </div>
+  </dialog>
+
+  <dialog id="edit" class="modal-content" aria-labelledby="edit-title">
+    <div class="modal-header" id="edit-title">Edit Prompt</div>
+    <div class="modal-body">
+      <textarea class="modal-textarea" aria-label="Prompt" autofocus></textarea>
+      <input class="modal-remark" aria-label="Remark" placeholder="Remark (optional)" maxlength="100">
+    </div>
+    <div class="modal-footer">
+      <button class="cancel">Cancel</button>
+      <button class="save">Save</button>
+    </div>
+  </dialog>
+  <dialog id="delete" class="modal-content confirm-modal" aria-labelledby="delete-title">
+    <div class="modal-body" id="delete-title">Are you sure you want to delete this prompt?</div>
+    <div class="modal-footer">
+      <button class="cancel" autofocus>Cancel</button>
+      <button class="confirm-delete">Delete</button>
+    </div>
+  </dialog>
+  <dialog id="import" class="modal-content confirm-modal" aria-labelledby="import-title">
+    <div class="modal-body" id="import-title">
+      Append skips exact duplicates. Replace overwrites all saved items.
+    </div>
+    <div class="modal-footer import-mode-footer">
+      <button class="cancel" autofocus>Cancel</button>
+      <button class="import-append-btn">Append</button>
+      <button class="import-replace-btn">Replace</button>
+    </div>
+  </dialog>
   <script src="popup.js"></script>
 </body>
 

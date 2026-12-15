@@ -2,16 +2,13 @@
 
 # 🎯 Easy Prompt
 
-
-<div align="center">
-  <img src="icons/icon128.png" alt="Easy Prompt Logo" width="128" height="128">
-</div>
+<img src="icons/icon128.png" alt="Easy Prompt Logo" width="128" height="128">
 
 一个强大的浏览器扩展，帮助您保存和快速重用各种 AI 平台的提示词（Prompts）。
 
 [![GitHub release](https://img.shields.io/github/v/release/shalom-lab/easy-prompt?color=brightgreen)](https://github.com/shalom-lab/easy-prompt/releases)
 [![GitHub stars](https://img.shields.io/github/stars/shalom-lab/easy-prompt?style=social)](https://github.com/shalom-lab/easy-prompt/stargazers)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
 [English](README.md) | [中文](README_CN.md)
@@ -54,7 +51,6 @@
 - 一键保存提示词
 - 快速插入使用
 
-
 ### ⚡ 效率提升
 - 右键菜单快捷访问
 - 剪贴板集成
@@ -87,34 +83,22 @@
 2. 在 Firefox 中访问 `about:debugging`
 3. 点击左侧栏的"此 Firefox"
 4. 点击"临时载入附加组件"
-5. 选择解压后文件夹中的 `manifest.json` 文件
+5. 直接选择下载的 ZIP 文件
 </details>
-
-<p align="center">
-  <img src="images/promotional_tile_large.png" alt="Easy Prompt Banner" width="100%">
-</p>
 
 ## 📖 使用方法
 
-### 1️⃣ 保存提示词
-- 在任何 AI 平台的输入框中右键
-- 选择"保存为提示词"
+- **保存**　在网页上选中文字，右键选择 **Save to Easy Prompt**。也可以打开弹窗，填写正文和可选备注，点击 **Add** 或按 Ctrl + Enter（macOS 上可用 ⌘ + Enter）。
+- **插入**　新记录默认只作笔记。点击图钉后，在网页可编辑文本框内右键，选择 **Insert Prompt** 和对应条目。未钉住的内容仍可复制。
+- **管理**　点击 **Import** 左侧的眼睛图标可收起或展开输入区。支持按正文、备注和图钉状态筛选。清空搜索并选 **All** 后可以拖动排序。双击内容可编辑。
+- **备份**　**Export** 导出本地 JSON 文件。**Import** 支持字符串数组和包含 `text`、`remark`、`pinned` 的对象数组。旧格式缺少 `pinned` 时默认钉住。**Append** 保留现有记录，跳过正文、备注和图钉状态都相同的新条目。**Replace** 用文件完整替换列表，请先备份。
+- **网站权限**　工具栏里的齿轮可管理所有网站访问权限。通常可保持关闭。只有网页右键插入失败时才考虑开启。保存、复制和导出均无需此权限。
 
-![保存提示词](images/save-prompt.gif)
+## 本地开发
 
-### 2️⃣ 使用已保存的提示词
-- 点击扩展图标打开面板
-- 选择想要使用的提示词
-- 点击即可在当前输入框中插入
+使用 Node.js 22 或更高版本。运行 `npm test` 检查代码，运行 `npm run build` 在 `dist/` 生成两个浏览器的 ZIP 包。Windows 使用系统自带的 tar，其他平台需要 zip。开发时可在 Chromium 中直接加载项目目录。
 
-![使用提示词](images/insert-prompt.gif)
-
-### 3️⃣ 管理提示词
-- 在扩展面板中编辑、删除、排序
-- 支持导入/导出功能
-- 从 [提示词市场](https://shalom-lab.github.io/awesome-prompt/) 导入优质提示词 🎯
-
-![管理提示词](images/manage-prompt.gif)
+可选的浏览器测试使用独立的 Chromium 临时配置。运行 `npm install --no-save playwright` 和 `npx playwright install chromium` 后执行 `npm run test:browser`。如果已有可加载扩展的 Chromium，可以用 `CHROMIUM_PATH` 指定其可执行文件，跳过浏览器下载。
 
 ## 🔒 隐私说明
 
@@ -135,7 +119,7 @@
 
 ## 📄 开源协议
 
-本项目采用 [MIT 许可证](LICENSE)
+本项目采用 [MIT 许可证](https://spdx.org/licenses/MIT.html)
 
 ## 📞 联系方式
 
@@ -148,4 +132,4 @@
 
 如果您觉得这个项目有帮助，请给我们一个 ⭐️ Star！
 
-</div> 
+</div>
