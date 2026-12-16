@@ -106,17 +106,11 @@ async function applyAction(action) {
   const { prompts: raw = DEFAULT_PROMPTS } = await api.storage.local.get('prompts');
   let changed = false;
   const seen = new Set();
-  let expectedIds = action.ids;
   let prompts;
   try {
     prompts = raw.map(normalize);
   } catch {
-    // Only a confirmed replacement from the recovery screen may overwrite invalid data.
-    if (action.type !== 'replace' || action.ids !== null) {
-      throw new Error('Invalid saved data. Export a backup, then use Import → Replace to restore a valid file.');
-    }
-    prompts = [];
-    expectedIds = [];
+    throw new Error('Invalid saved data. Export a backup. No changes were made.');
   }
   prompts.forEach((item, i) => {
     const id = raw[i].id;
@@ -176,8 +170,7 @@ async function applyAction(action) {
       prompts.splice(target, 0, moved);
       break;
     }
-    case 'append':
-    case 'replace': {
+    case 'append': {
       if (!Array.isArray(action.items) || !action.items.length) throw new Error('No prompts to import.');
       const imported = action.items.map((item, i) => {
         try {
@@ -186,13 +179,6 @@ async function applyAction(action) {
           throw new Error('Invalid prompt at item ' + (i + 1) + '. Nothing was imported.');
         }
       });
-      if (action.type === 'replace') {
-        if (prompts.length !== expectedIds?.length || prompts.some((p, i) => p.id !== expectedIds[i])) {
-          throw conflict;
-        }
-        prompts = imported;
-        break;
-      }
       if (action.fromRemote) {
         // Metadata is editable in Awesome Prompt. Never change the local text or pin.
         const metadata = new Map();

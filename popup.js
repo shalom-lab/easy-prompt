@@ -504,15 +504,12 @@ $('#import-file').onchange = async event => {
     const items = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
     if (!Array.isArray(items) || !items.length) throw new Error();
     const dialog = $('#import');
-    const ids = loadError ? null : prompts.map(item => item.id);
-    for (const type of ['append', 'replace']) {
-      const button = dialog.querySelector('.import-' + type + '-btn');
-      button.onclick = () => save(button, { type, items, ids }, ({ added }) => {
-        dialog.close();
-        if (type === 'replace') showToast('Prompts replaced');
-        else showToast(added ? 'Added ' + added + ' of ' + items.length : 'All prompts already saved');
-      });
-    }
+    const confirm = dialog.querySelector('.confirm-import');
+    confirm.onclick = () => save(confirm, { type: 'append', items }, ({ added }) => {
+      dialog.close();
+      showToast(added ? 'Added ' + added + ' of ' + items.length : 'All prompts already saved');
+    });
+    dialog.addEventListener('close', () => { confirm.onclick = null; }, { once: true });
     dialog.showModal();
   } catch {
     showToast('Choose a readable JSON file with a non-empty array of prompts.', true);

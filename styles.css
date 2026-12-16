@@ -673,23 +673,6 @@ input:not([type="checkbox"]):focus,
   background-color: #c0392b;
 }
 
-.import-mode-footer {
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.import-mode-footer button {
-  padding: 8px 11px;
-}
-
-.import-replace-btn {
-  background-color: #d35400;
-}
-
-.import-replace-btn:hover {
-  background-color: #a94100;
-}
-
 /* Toast 提示样式 */
 .toast {
   position: fixed;

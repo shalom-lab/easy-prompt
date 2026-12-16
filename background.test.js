@@ -65,18 +65,17 @@ test('invalid imports never partly overwrite the list', async () => {
   const { run, list } = extension(['a']);
   const before = await list();
   for (const items of [[], ['ok', null], [{ text: {} }], ['  '], [{ text: 'x', pinned: 'false' }]]) {
-    await assert.rejects(run({ type: 'replace', ids: [before[0].id], items }));
+    await assert.rejects(run({ type: 'append', items }));
     assert.deepEqual(await list(), before);
   }
 });
 
-test('invalid storage needs explicit recovery and preserves the raw backup until then', async () => {
+test('invalid storage blocks imports and preserves the raw backup', async () => {
   const { run, state, list } = extension(['ok', null]);
   await assert.rejects(list(), /Export/);
-  await assert.rejects(run({ type: 'replace', ids: [], items: ['a'] }));
+  await assert.rejects(run({ type: 'append', items: ['a'] }), /Invalid saved data/);
+  await assert.rejects(run({ type: 'replace', ids: null, items: ['a'] }), /Invalid saved data/);
   assert.deepEqual(state.prompts, ['ok', null]);
-  await run({ type: 'replace', ids: null, items: ['a', 'a'] });
-  assert.equal((await list()).length, 2);
 });
 
 test('concurrent selection saves, adds and a move preserve all records', async () => {
@@ -93,7 +92,7 @@ test('concurrent selection saves, adds and a move preserve all records', async (
   assert.ok(items.slice(2).every(p => !p.pinned));
 });
 
-test('stale menu, edit, delete and replace cannot target changed data', async () => {
+test('stale actions and the removed replace command cannot overwrite data', async () => {
   const { run, list, click, calls } = extension(['a', 'b']);
   const [a, b] = await list();
   await run({ type: 'edit', id: a.id, item: { text: 'new' } });
@@ -101,7 +100,7 @@ test('stale menu, edit, delete and replace cannot target changed data', async ()
   assert.equal(calls.length, 0);
   await assert.rejects(run({ type: 'edit', id: a.id, item: { text: 'bad' } }), /changed/);
   await assert.rejects(run({ type: 'delete', id: a.id }), /changed/);
-  await assert.rejects(run({ type: 'replace', ids: [a.id, b.id], items: ['bad'] }), /changed/);
+  await assert.rejects(run({ type: 'replace', ids: [a.id, b.id], items: ['bad'] }), /Unknown action/);
   assert.equal((await list())[0].text, 'new');
 });
 

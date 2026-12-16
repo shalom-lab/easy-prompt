@@ -22,7 +22,7 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 ## Use Easy Prompt with Awesome Prompt
 
-Browse [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection in full mode and choose **Import → Append** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
+Browse [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection and choose **Import → Confirm** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
 
 ### Categories and tags
 
@@ -130,7 +130,7 @@ The extension stores the token locally without additional encryption. Turn off *
 - **Favorites** — star a prompt in the list or editor. Combine **Favorites only** with **All / Pinned / Unpinned**. Stars do not change pin state or upload scope.
 - **Manage** the list by searching text, categories or tags. Click the filter button beside search for pin filters and multi-select. Clear search, turn off Favorites only and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
 - **Delete** one prompt by clicking its text and pressing Delete. For multiple prompts, use the checklist beside the filter, then use **Select all** or **Unselect all** for the visible results. **Clear** resets a partial selection. Changing the search or filter clears hidden selections. Press Delete to preview, then Enter to confirm or Esc to cancel.
-- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Imports without `pinned` still default to pinned. Older `prompt` / `keywords` exports remain readable. **Append** skips exact matches on text and pin state and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
+- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Imports without `pinned` still default to pinned. Older `prompt` / `keywords` exports remain readable. Choose **Confirm** to keep all existing entries and skip matches on text and pin state. **Cancel** leaves the list unchanged.
 
 Prompts are stored locally. The gear opens **Settings**. Leave **Access to all sites** off unless right-click insertion fails. Saving, copying and exporting work without it.
 

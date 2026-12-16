@@ -22,7 +22,7 @@
 
 ## 用 Easy Prompt 同步到 Awesome Prompt
 
-[精选提示词](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，使用完整模式导出，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Append**。
+[精选提示词](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，导出 JSON，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Confirm**。
 
 ### 分类和标签
 
@@ -132,7 +132,7 @@
 - **收藏**　点击列表或编辑框的星标。**Favorites only** 可与 **All / Pinned / Unpinned** 组合。收藏不改变钉住状态或上传范围。
 - **管理**　点击 **Import** 左侧的眼睛图标可收起或展开输入区。搜索正文、分类或标签。点击搜索框右侧的筛选按钮，可按钉住状态筛选或进入多选。清空搜索、关闭仅收藏并选 **All** 后可以拖动排序。双击内容可编辑。
 - **批量删除**　点击筛选右侧的多选图标，用 **Select all** 全选当前结果，用 **Unselect all** 取消全选。部分选中时点 **Clear** 可清空选择。搜索或筛选时，隐藏的记录会取消选中。按 Delete 预览，按 Enter 确认或 Esc 取消。单条记录也可以点击正文后按 Delete。
-- **备份**　**Export** 导出本地 JSON 文件。**Import** 支持字符串数组和包含 `text`、`category`、`tags`、`pinned` 的对象数组。导入时缺少 `pinned` 仍默认钉住。旧版 `prompt` / `keywords` 导出文件也能读取。**Append** 保留现有记录，跳过正文和图钉状态都相同的新条目。**Replace** 用文件完整替换列表，请先备份。
+- **备份**　**Export** 导出本地 JSON 文件。**Import** 支持字符串数组和包含 `text`、`category`、`tags`、`pinned` 的对象数组。导入时缺少 `pinned` 仍默认钉住。旧版 `prompt` / `keywords` 导出文件也能读取。点击 **Confirm** 合并导入，保留已有记录，跳过正文和钉住状态都相同的条目。点击 **Cancel** 取消导入。
 - **网站权限**　工具栏里的齿轮可管理所有网站访问权限。通常可保持关闭。只有网页右键插入失败时才考虑开启。保存、复制和导出均无需此权限。
 
 ## 本地开发

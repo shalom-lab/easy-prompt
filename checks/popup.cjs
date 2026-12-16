@@ -50,10 +50,39 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.equal((await saved())[2].text, code);
   });
 
+  await t.test('import waits for confirmation, cancels safely and never replaces existing records', async () => {
+    const before = await saved();
+    const file = [before[0], 'unique item', 'unique item'];
+    await upload(file);
+    await page.waitForSelector('#import[open]');
+    assert.deepEqual(await page.locator('#import button').allTextContents(), ['Cancel', 'Confirm']);
+    assert.deepEqual(await saved(), before);
+    await page.click('#import .cancel');
+    assert.deepEqual(await saved(), before);
+    await upload(file);
+    await page.click('#import .confirm-import');
+    await count(before.length + 1);
+    const after = await saved();
+    assert.deepEqual(after.slice(0, before.length), before);
+    assert.equal(after.at(-1).text, 'unique item');
+    await upload(['must not be saved', null]);
+    await page.click('#import .confirm-import');
+    await page.waitForSelector('#import .toast.error');
+    assert.deepEqual(await saved(), after);
+    await page.keyboard.press('Escape');
+  });
+
+  // Reset only the temporary browser profile between independent test scenarios.
+  const emptyProfile = async () => {
+    await page.evaluate(() => chrome.storage.local.set({ prompts: [] }));
+    await count(0);
+  };
+
   await t.test('editing only a tag preserves CRLF, export round-trips and append skips duplicates', async () => {
     const items = ['one', 'two', 'a\r\nb\r\n'].map(text => ({ text, tags: ['Work'], pinned: false }));
+    await emptyProfile();
     await upload(items);
-    await page.click('.import-replace-btn');
+    await page.click('.confirm-import');
     await page.waitForSelector('#import', { state: 'hidden' });
     await page.getByText('one', { exact: true }).waitFor();
     await rows.last().hover();
@@ -68,7 +97,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     const backup = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
     assert.deepEqual(backup, items.map(item => ({ ...item, category: '' })));
     await upload(backup);
-    await page.click('.import-append-btn');
+    await page.click('.confirm-import');
     await page.getByText('All prompts already saved').waitFor();
     assert.equal((await saved()).length, 3);
   });
@@ -247,7 +276,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.reload();
     await count(1);
     await upload([{text: 'example', category: 'Graphics', tags: ['UI', 'Web design', 'Draft']}]);
-    await page.click('.import-append-btn');
+    await page.click('.confirm-import');
     await page.fill('#search-input', 'graphics');
     await count(1);
     assert.deepEqual(await page.locator('.prompt-tags > span').allTextContents(), ['UI', 'Web design', 'Draft']);
@@ -315,8 +344,9 @@ test('Chromium extension', { timeout: 60000 }, async t => {
 
   await t.test('favorites can be combined with both pin states without changing them', async () => {
     await page.reload();
+    await emptyProfile();
     await upload([{ text: 'pinned favorite', pinned: true }, { text: 'other favorite', pinned: false }, 'ordinary']);
-    await page.click('.import-replace-btn');
+    await page.click('.confirm-import');
     await count(3);
     await rows.first().locator('.favorite-btn').click();
     await rows.first().locator('.favorite-btn[aria-pressed=true]').waitFor();
