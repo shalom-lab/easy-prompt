@@ -76,17 +76,20 @@ function render() {
   dragging?.classList.remove('dragging');
   dragging = null;
   const query = search.value.trim().toLowerCase();
-  const canDrag = !selection && !query && filter.value === 'all';
+  const canDrag = !selection && !query && !favoritesOnly && filter.value === 'all';
   const rows = [];
-  const counts = { all: 0, pinned: 0, unpinned: 0 };
+  const counts = { all: 0, favorites: 0, pinned: 0, unpinned: 0 };
   visibleItems = [];
   for (const item of prompts) {
     if (query && ![item.text, item.category, ...item.tags].join(' ').toLowerCase().includes(query)) continue;
     const type = item.pinned ? 'pinned' : 'unpinned';
+    const matchesPin = filter.value === 'all' || filter.value === type;
+    if (item.favorite && matchesPin) counts.favorites++;
+    if (favoritesOnly && !item.favorite) continue;
     counts.all++;
     counts[type]++;
-    if (filter.value !== 'all' && filter.value !== type) continue;
-    visibleItems.push(item);
+    if (matchesPin) visibleItems.push(item);
+    else continue;
     let row = rowCache.get(item);
     if (!row) {
       row = makeRow(item);
@@ -96,6 +99,7 @@ function render() {
     if (selection) row.querySelector('.row-check').checked = selection.has(item.id);
     rows.push(row);
   }
+  favoriteFilter.querySelector('small').textContent = counts.favorites;
   for (const option of options) option.querySelector('small').textContent = counts[option.value];
   if (selection) {
     // A hidden prompt must never be deleted from a filtered list.
@@ -124,6 +128,11 @@ function tagHue(label) {
   return (hash % 12) * 30 + 10;
 }
 
+function showFavorite(button, active) {
+  button.setAttribute('aria-pressed', String(!!active));
+  button.title = active ? 'Remove from favorites' : 'Add to favorites';
+}
+
 function makeRow(item) {
   const row = template.content.firstElementChild.cloneNode(true);
   row.dataset.id = item.id;
@@ -145,6 +154,9 @@ function makeRow(item) {
   text.title = [item.category, item.tags.join(' · '), item.text]
     .filter((s, i, a) => s && a.indexOf(s) === i).join('\n');
 
+  const star = row.querySelector('.favorite-btn');
+  showFavorite(star, item.favorite);
+  star.onclick = () => save(star, { type: 'edit', id: item.id, item: { favorite: !item.favorite } });
   const pin = row.querySelector('.pin-btn');
   pin.title = item.pinned ? 'Pinned: click to unpin' : 'Notepad only — pin to enable insert';
   pin.setAttribute('aria-pressed', String(item.pinned));
@@ -263,6 +275,10 @@ async function edit(item) {
   await populateCategories(category, item.category);
   if (dialog.open) return;
   const initialCategory = category.value;
+  const star = $('#edit-favorite');
+  let favorite = !!item.favorite;
+  showFavorite(star, favorite);
+  star.onclick = () => { favorite = !favorite; showFavorite(star, favorite); };
   text.value = item.text;
   editTags.reset(item.tags);
   // Form controls normalize line endings. Preserve the original value of untouched fields.
@@ -273,7 +289,8 @@ async function edit(item) {
     if (!tags) return;
     const edited = { text: text.value === initialText ? item.text : text.value, tags };
     if (category.value !== initialCategory) edited.category = category.value;
-    if (edited.text === item.text && editTags.matches(item.tags) && edited.category === undefined) return dialog.close();
+    if (favorite !== !!item.favorite) edited.favorite = favorite;
+    if (edited.favorite === undefined && edited.text === item.text && editTags.matches(item.tags) && edited.category === undefined) return dialog.close();
     save(button, { type: 'edit', id: item.id, item: edited }, () => dialog.close());
   };
   dialog.showModal();
@@ -297,25 +314,13 @@ $('#composer-toggle').onclick = event => {
   button.title = collapsed ? 'Show input' : 'Hide input';
   button.setAttribute('aria-label', button.title);
 };
-const searchBar = search.closest('.search-container');
-function hideSearchTools() {
-  searchBar.classList.remove('over-tools');
-}
-search.oninput = () => {
-  hideSearchTools();
-  render();
-};
-searchBar.onpointerleave = hideSearchTools;
-searchBar.onpointermove = event => {
-  if (event.buttons) return;
-  const right = searchBar.getBoundingClientRect().right;
-  const gap = parseFloat(getComputedStyle(searchBar).columnGap);
-  const start = right - filter.offsetWidth - selectMode.offsetWidth - gap;
-  searchBar.classList.toggle('over-tools', event.clientX >= start);
-};
+search.oninput = render;
 
 const filterMenu = $('#filter-menu');
-const options = [...filterMenu.querySelectorAll('button')];
+const menuItems = [...filterMenu.querySelectorAll('button')];
+const options = menuItems.filter(button => button.matches('[role=menuitemradio]'));
+const favoriteFilter = $('#only-favorites');
+let favoritesOnly = false;
 const selectMode = $('#select-mode');
 const selectAll = $('#select-all');
 const clearSelection = $('#clear-selection');
@@ -342,21 +347,35 @@ filter.onkeydown = event => {
     openFilter();
   }
 };
+function applyFilter() {
+  const labels = [];
+  if (favoritesOnly) labels.push('Favorites');
+  if (filter.value !== 'all') labels.push(options.find(o => o.value === filter.value).querySelector('span').textContent);
+  filter.title = ['Filter & select', ...labels].join(' · ');
+  filter.setAttribute('aria-label', filter.title);
+  filter.toggleAttribute('data-filtered', labels.length > 0);
+  search.placeholder = labels.length ? ['Search', ...labels].join(' · ') : 'Search text, category or tags...';
+  favoriteFilter.setAttribute('aria-checked', String(favoritesOnly));
+  for (const option of options) option.setAttribute('aria-checked', String(option.value === filter.value));
+  render();
+}
+favoriteFilter.onclick = () => {
+  favoritesOnly = !favoritesOnly;
+  applyFilter();
+};
 for (const option of options) {
   option.onclick = () => {
     filter.value = option.value;
-    filter.querySelector('span').textContent = option.querySelector('span').textContent;
-    for (const item of options) item.setAttribute('aria-checked', String(item === option));
+    applyFilter();
     closeFilter(true);
-    render();
   };
 }
 filterMenu.onkeydown = event => {
-  const index = options.indexOf(document.activeElement);
+  const index = menuItems.indexOf(document.activeElement);
   const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 }[event.key];
   if (next === undefined) return;
   event.preventDefault();
-  options.at(next % options.length).focus();
+  menuItems.at(next % menuItems.length).focus();
 };
 function dismissFilter(event) {
   if (!filterMenu.hidden && !event.target.closest('.filter')) closeFilter();
@@ -366,12 +385,11 @@ document.addEventListener('focusin', dismissFilter);
 
 function setSelectionMode(active) {
   selection = active ? new Set() : null;
-  selectMode.setAttribute('aria-pressed', String(active));
-  selectMode.title = active ? 'Cancel selection (Esc)' : 'Select prompts';
+  selectMode.textContent = active ? 'Cancel selection' : 'Select prompts';
   $('#selection-bar').hidden = !active;
   list.classList.toggle('selecting', active);
   render();
-  selectMode.focus();
+  closeFilter(true);
 }
 
 function updateSelection() {

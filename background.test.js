@@ -392,3 +392,25 @@ test('pull refreshes metadata without duplicating or overwriting remote changes 
   assert.deepEqual(Array.from((await list())[0].tags), ['meeting', 'review']);
   assert.equal((await list())[0].category, 'Work');
 });
+
+test('favorites sync independently from pin state and do not overwrite newer changes', async () => {
+  const { config, sync, list, run, uploads, state } = syncFixture();
+  await sync(config);
+  const [first] = await list();
+  await run({ type: 'edit', id: first.id, item: { favorite: true } });
+  await sync();
+  const remote = uploads[1][0];
+  assert.equal(remote.favorite, true);
+  assert.equal(remote.pinned, true);
+  assert.equal(uploads[1].length, 1);
+  state.prompts[0].favoriteUpdatedAt = 1;
+  state.prompts[0].favorite = false;
+  await sync();
+  assert.equal(uploads.length, 2);
+  await sync({ pull: true, repo: 'user/vault' });
+  assert.equal(state.prompts[0].favorite, true);
+  await run({ type: 'edit', id: state.prompts[0].id, item: { favorite: false } });
+  await sync();
+  assert.equal(uploads[2][0].favorite, false);
+  assert.equal(uploads[2][0].pinned, true);
+});

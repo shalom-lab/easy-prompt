@@ -65,21 +65,17 @@
       <div class="search-container">
         <input type="search" id="search-input" aria-label="Search text, category or tags" class="search-input" placeholder="Search text, category or tags..." autocomplete="off">
         <div class="filter">
-          <button id="pin-filter" value="all" aria-haspopup="menu" aria-controls="filter-menu" aria-expanded="false" title="Filter by pin">
-            <span>All</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          <button id="pin-filter" value="all" aria-haspopup="menu" aria-controls="filter-menu" aria-expanded="false" title="Filter & select" aria-label="Filter & select">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>
           </button>
-          <div id="filter-menu" role="menu" aria-label="Filter by pin" hidden>
+          <div id="filter-menu" role="menu" aria-label="Filter prompts" hidden>
+            <button id="only-favorites" role="menuitemcheckbox" aria-checked="false" tabindex="-1"><span>Favorites only</span><small></small></button>
             <button role="menuitemradio" value="all" aria-checked="true" tabindex="-1"><span>All</span><small></small></button>
             <button role="menuitemradio" value="pinned" aria-checked="false" tabindex="-1"><span>Pinned</span><small></small></button>
             <button role="menuitemradio" value="unpinned" aria-checked="false" tabindex="-1"><span>Unpinned</span><small></small></button>
+            <button id="select-mode" role="menuitem" tabindex="-1">Select prompts</button>
           </div>
         </div>
-        <button id="select-mode" class="btn-secondary" title="Select prompts" aria-label="Select prompts" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m3 7 2.5 2.5L10 5m3 2h8M3 16l2.5 2.5L10 14m3 2h8"/>
-          </svg>
-        </button>
       </div>
       <div id="selection-bar" hidden>
         <label><input type="checkbox" id="select-all"><span id="select-label">Select all</span></label>
@@ -151,6 +147,7 @@
     <li class="prompt-item" tabindex="-1">
       <input class="row-check" type="checkbox">
       <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+      <button type="button" class="favorite-btn" aria-label="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.5 1.1 6.5-5.8-3-5.8 3 1.1-6.5-4.7-4.5 6.5-1Z"/></svg></button>
       <div class="prompt-content">
         <span class="prompt-text"></span>
         <span class="prompt-tags"></span>
@@ -182,6 +179,7 @@
     <div class="modal-header" id="edit-title">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1L21 6.5a1.5 1.5 0 0 0 0-2l-1.5-1.5a1.5 1.5 0 0 0-2 0L5 15.5 4 20Z"/></svg>
       Edit prompt
+      <button type="button" id="edit-favorite" class="favorite-btn" aria-label="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.5 1.1 6.5-5.8-3-5.8 3 1.1-6.5-4.7-4.5 6.5-1Z"/></svg></button>
     </div>
     <div class="modal-body">
       <textarea class="modal-textarea" aria-label="Prompt" autofocus></textarea>

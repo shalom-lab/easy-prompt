@@ -45,7 +45,35 @@ function normalize(item) {
   if (typeof category !== 'string' || !Array.isArray(tags) || tags.some(t => typeof t !== 'string')) {
     throw new Error('Expected a category string and an array of tags.');
   }
-  return { text, pinned, category: category.trim(), tags: [...new Set(tags.map(t => t.trim()).filter(Boolean))] };
+  const favorite = favoriteFields(item);
+  return { text, pinned, ...favorite, category: category.trim(), tags: [...new Set(tags.map(t => t.trim()).filter(Boolean))] };
+}
+
+function favoriteFields(item) {
+  if (item.favorite === undefined && item.favoriteUpdatedAt === undefined) return {};
+  const { favorite, favoriteUpdatedAt = 0 } = item;
+  if (typeof favorite !== 'boolean' || !Number.isSafeInteger(favoriteUpdatedAt) || favoriteUpdatedAt < 0) {
+    throw new Error('Invalid favorite state.');
+  }
+  return { favorite, favoriteUpdatedAt };
+}
+
+function mergeFavorites(targets, sources) {
+  const latest = new Map();
+  for (const item of sources) {
+    if (item.favorite === undefined) continue;
+    const key = recordKey(item);
+    if (!latest.has(key) || latest.get(key).favoriteUpdatedAt < item.favoriteUpdatedAt) latest.set(key, item);
+  }
+  let updated = 0;
+  for (const target of targets) {
+    const incoming = latest.get(recordKey(target));
+    if (incoming && incoming.favoriteUpdatedAt > (target.favoriteUpdatedAt ?? -1)) {
+      Object.assign(target, favoriteFields(incoming));
+      updated++;
+    }
+  }
+  return updated;
 }
 
 const recordKey = p => JSON.stringify([p.text, p.pinned]);
@@ -132,6 +160,9 @@ async function applyAction(action) {
         if (edited.tags.length > 3 && edited.tags.some(tag => !item.tags.includes(tag))) {
           throw new Error('Up to 3 tags.');
         }
+        if (action.item.favorite !== undefined && action.item.favorite !== !!item.favorite) {
+          edited.favoriteUpdatedAt = Math.max(Date.now(), (item.favoriteUpdatedAt ?? 0) + 1);
+        }
         prompts[index] = edited;
       }
       if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
@@ -172,7 +203,8 @@ async function applyAction(action) {
             tags: source.tags === undefined ? undefined : item.tags
           });
         });
-        result.updated = 0;
+        result.updated = mergeFavorites(prompts, imported);
+        if (result.updated) changed = true;
         for (const item of prompts) {
           const patch = metadata.get(recordKey(item));
           if (!patch) continue;
@@ -445,7 +477,8 @@ async function syncSnapshot(config) {
         return { added: result.added, updated: result.updated || 0 };
       }
       added = appendUnique(records, items);
-      if (remote && !added) break;
+      const starred = mergeFavorites(records, items);
+      if (remote && !added && !starred) break;
       const bytes = new TextEncoder().encode(JSON.stringify(records.map(normalize), null, 2) + '\n');
       if (bytes.length > 1000000) throw new Error('Merged file exceeds 1 MB. No changes uploaded.');
       const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));

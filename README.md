@@ -40,7 +40,7 @@ The private file and full extension backups use this record format.
 
 - Only these four fields are used. Older annotations are not migrated. Missing tags default to an empty array.
 - The public catalog still supports `prompt/category/keywords`. Extension import maps these to `text/category/tags`. Full export retains category and tags. Simple export keeps only text.
-- Sync matches records on text and pin state. Uploads only append new records. Organize existing synced prompts in the web app, then choose **Pull to local** to refresh local categories and tags.
+- Sync matches records on text and pin state. Uploads append new records and merge newer favorite changes. Organize existing synced prompts in the web app, then choose **Pull to local** to refresh local categories and tags.
 
 <a name="github-sync"></a>
 
@@ -55,7 +55,7 @@ Sync is off by default. Local edits are saved immediately and batched for backgr
 
 **Incremental sync** appends missing records to `easy-prompts-data/prompts.json` on the default branch (1 MB limit). The filter applies to uploads only. After saving, choose **Pull to local** to append missing records from the whole remote file. Matching records can receive updated categories and tags. Text edits and pin changes keep both versions. Only the private BYOK view of Awesome Prompt can explicitly remove remote entries. Sync never propagates deletions, so pulling can restore locally deleted prompts.
 
-The extension stores the token locally without additional encryption. Turn off **GitHub sync** in the popup settings to clear it. The website holds credentials in page memory until you disconnect or return to the market. Both clients contact GitHub directly. Turning sync off leaves the snapshot and Git history intact.
+The extension stores the token locally without additional encryption. Turn off **GitHub sync** in the popup settings to clear it. The website separately stores credentials in localStorage, accessible to same-origin scripts. Clear them in My prompts → Settings. Both clients contact GitHub directly. Turning sync off leaves the snapshot and Git history intact.
 
 ## 💻️ UI
 
@@ -125,7 +125,8 @@ The extension stores the token locally without additional encryption. Turn off *
 
 - **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and optional tags, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
 - **Insert** a pinned prompt by right-clicking an editable text box and choosing **Insert Prompt**. New entries start unpinned. Click the pin to enable insertion or use the copy button for any entry.
-- **Manage** the list by searching text, categories or tags. Hover over the right end of the search bar or use Tab to reveal the pin filter and multi-select controls. Clear search and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
+- **Favorites** — star a prompt in the list or editor. Combine **Favorites only** with **All / Pinned / Unpinned**. Stars do not change pin state or upload scope.
+- **Manage** the list by searching text, categories or tags. Click the filter button beside search for pin filters and multi-select. Clear search, turn off Favorites only and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
 - **Delete** one prompt by clicking its text and pressing Delete. For multiple prompts, use the checklist beside the filter, then use **Select all** or **Unselect all** for the visible results. **Clear** resets a partial selection. Changing the search or filter clears hidden selections. Press Delete to preview, then Enter to confirm or Esc to cancel.
 - **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches on text and pin state and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
 

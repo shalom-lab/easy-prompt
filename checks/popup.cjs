@@ -89,38 +89,20 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual((await saved()).map(p => p.text), ['two', 'a\r\nb\r\n', 'one']);
   });
 
-  await t.test('search stays full width on the left and reveals tools on the right or Tab', async () => {
-    const bar = page.locator('.search-container');
+  await t.test('search width stays fixed and the filter menu opens on demand', async () => {
     const search = page.locator('#search-input');
-    const width = async locator => (await locator.boundingBox()).width;
-    await page.mouse.move(1, 1);
-    const top = (await rows.first().boundingBox()).y;
-    const full = await width(bar);
-    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
-      assert.equal(await width(search), full);
-    }
-    const bounds = await bar.boundingBox();
-    await bar.hover();
-    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
-      assert.equal(await width(search), full);
-    }
-    await page.mouse.move(bounds.x + bounds.width - 8, bounds.y + 10);
-    assert.ok(await width(search) < full);
-    assert.equal((await rows.first().boundingBox()).y, top);
-    await page.mouse.move(1, 1);
-    await search.click();
+    const initial = await search.boundingBox();
+    await page.hover('#pin-filter');
+    assert.equal(await page.isVisible('#filter-menu'), false);
     await search.fill('one');
-    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
-      assert.equal(await width(search), full);
-      await page.mouse.move(bounds.x + bounds.width - 12, bounds.y + 10);
-      assert.ok(await width(search) < full);
-      await page.mouse.move(bounds.x + 15, bounds.y + 10);
-      assert.equal(await width(search), full);
-    }
-    await search.fill('');
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'pin-filter');
-    assert.ok(await width(search) < full);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#filter-menu');
+    assert.equal((await search.boundingBox()).width, initial.width);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('#filter-menu'), false);
+    await search.fill('');
   });
 
   await t.test('multi-select deletes only visible matches after explicit confirmation', async () => {
@@ -128,10 +110,12 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + 10);
     await page.click('#pin-filter');
     await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     assert.equal(await page.getAttribute('#pin-filter', 'value'), 'unpinned');
     await page.mouse.move(1, 1);
     await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + 10);
+    await page.click('#pin-filter');
     await page.click('#select-mode');
     await page.mouse.move(1, 1);
     assert.equal(await page.isVisible('#selection-bar'), true);
@@ -277,6 +261,34 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await editRow();
     assert.equal(await page.inputValue('#edit-category'), '工作');
     await page.keyboard.press('Escape');
+  });
+
+  await t.test('favorites can be combined with both pin states without changing them', async () => {
+    await page.reload();
+    await upload([{ text: 'pinned favorite', pinned: true }, { text: 'other favorite', pinned: false }, 'ordinary']);
+    await page.click('.import-replace-btn');
+    await count(3);
+    await rows.first().locator('.favorite-btn').click();
+    await rows.first().locator('.favorite-btn[aria-pressed=true]').waitFor();
+    await rows.nth(1).hover();
+    await rows.nth(1).locator('.edit-btn').click();
+    await page.click('#edit-favorite');
+    await page.click('#edit .save');
+    await page.waitForSelector('#edit', {state:'hidden'});
+    await page.click('#pin-filter');
+    await page.click('#only-favorites');
+    await count(2);
+    for (const [scope, text] of [['pinned','pinned favorite'], ['unpinned','other favorite']]) {
+      await page.click('#filter-menu [value=' + scope + ']');
+      await count(1);
+      assert.equal(await page.textContent('.prompt-text'), text);
+      await page.click('#pin-filter');
+      assert.equal(await page.getAttribute('#only-favorites','aria-checked'), 'true');
+    }
+    await page.click('#only-favorites');
+    assert.equal(await page.getAttribute('#pin-filter','value'),'unpinned');
+    await page.keyboard.press('Escape');
+    assert.deepEqual((await saved()).map(p => [p.pinned, !!p.favorite]), [[true,true],[false,true],[true,false]]);
   });
 
   await t.test('selection replacement, safe fields and one input event per edit', async () => {
