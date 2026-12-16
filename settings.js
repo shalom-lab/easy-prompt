@@ -68,7 +68,37 @@ const scope = $('#sync-scope');
 const pullButton = $('#sync-pull');
 let configured = false;
 let savedRepo;
-repo.oninput = () => { pullButton.disabled = repo.value !== savedRepo; };
+const repoLink = $('#repo-link');
+let draftId;
+
+function updateRepository() {
+  const match = /^(?:https:\/\/github\.com\/)?([a-z0-9-]+\/[a-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(repo.value.trim());
+  const name = match && !/\/\.{1,2}$/.test(match[1]) ? match[1] : '';
+  repoLink.hidden = !name;
+  if (name) repoLink.href = 'https://github.com/' + name;
+  else repoLink.removeAttribute('href');
+  const reuse = configured && name.toLowerCase() === savedRepo;
+  pullButton.disabled = !reuse;
+  token.required = !reuse;
+  token.placeholder = reuse ? 'Leave blank to keep saved token' : 'Fine-grained personal access token';
+}
+
+// Popup teardown can happen before blur or a debounce timer fires.
+function storeDraft() {
+  updateRepository();
+  draftId = crypto.randomUUID();
+  statusText.textContent = 'Unsaved · Draft kept for this session';
+  statusText.className = '';
+  const syncDraft = { id: draftId, repo: repo.value, token: token.value, scope: scope.value };
+  if (!api.storage.session) {
+    statusText.textContent = 'Unsaved · Save before leaving.';
+    return;
+  }
+  api.storage.session.set({ syncDraft }).catch(() => {
+    if (draftId === syncDraft.id) statusText.textContent = 'Could not keep draft. Save before leaving.';
+  });
+}
+repo.oninput = token.oninput = scope.onchange = storeDraft;
 pullButton.onclick = () => saveSettings(true, true);
 
 function renderSync(on, message) {
@@ -79,16 +109,20 @@ function renderSync(on, message) {
 }
 
 async function loadSyncSettings() {
-  const { githubSync, syncStatus } = await api.storage.local.get(['githubSync', 'syncStatus']);
+  toggle.disabled = fields.disabled = true;
+  const [{ githubSync, syncStatus }, { syncDraft }] = await Promise.all([
+    api.storage.local.get(['githubSync', 'syncStatus']),
+    api.storage.session?.get('syncDraft').catch(() => ({})) ?? {}
+  ]);
   configured = !!githubSync;
-  savedRepo = repo.value = githubSync?.repo || '';
+  savedRepo = githubSync?.repo || '';
+  draftId = syncDraft?.id;
+  repo.value = syncDraft?.repo ?? savedRepo;
+  token.value = syncDraft?.token || '';
+  scope.value = syncDraft?.scope || githubSync?.scope || 'pinned';
   pullButton.hidden = !configured;
-  pullButton.disabled = false;
-  token.value = '';
-  token.required = !configured;
-  token.placeholder = configured ? 'Leave blank to keep saved token' : 'Fine-grained personal access token';
-  scope.value = githubSync?.scope || 'pinned';
-  renderSync(configured, syncStatus || 'Off · Local only');
+  updateRepository();
+  renderSync(configured || !!syncDraft, syncDraft ? 'Unsaved · Draft kept for this session' : syncStatus || 'Off · Local only');
   toggle.disabled = false;
 }
 
@@ -99,12 +133,17 @@ toggle.onclick = () => {
     renderSync(true, 'Save to start syncing.');
     repo.focus();
   } else {
+    draftId = undefined;
+    repo.value = '';
+    scope.value = 'pinned';
+    updateRepository();
+    api.storage.session?.remove('syncDraft');
     renderSync(false, 'Off · Local only');
   }
 };
 
 async function saveSettings(enabled, pull = false) {
-  const config = { type: 'sync', enabled, pull, repo: repo.value, scope: scope.value, token: token.value };
+  const config = { type: 'sync', enabled, pull, draftId, repo: pull ? savedRepo : repo.value, scope: scope.value, token: pull ? '' : token.value };
   toggle.disabled = fields.disabled = true;
   statusText.className = '';
   statusText.textContent = pull ? 'Pulling…' : enabled ? 'Syncing…' : 'Turning off…';
@@ -130,7 +169,7 @@ form.onsubmit = event => {
   saveSettings(true);
 };
 api.storage.onChanged.addListener(({ syncStatus }, area) => {
-  if (area === 'local' && syncStatus && !toggle.disabled && configured) {
+  if (area === 'local' && syncStatus && !toggle.disabled && configured && !draftId) {
     statusText.className = '';
     statusText.textContent = syncStatus.newValue || 'Off · Local only';
   }

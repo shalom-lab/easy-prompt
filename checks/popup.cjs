@@ -152,6 +152,44 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual(await saved(), []);
   });
 
+  await t.test('sync drafts survive popup teardown without activating sync or leaking credentials into links', async () => {
+    const reopen = async () => {
+      await page.reload();
+      await page.click('#settings-btn');
+      await page.waitForSelector('#sync-enabled:enabled');
+    };
+    await page.click('#settings-btn');
+    await page.click('#sync-enabled');
+    for (const value of ['owner', 'https://example.com/org/repo', 'org/..', 'org/repo?secret=1']) {
+      await page.fill('#sync-repo', value);
+      assert.equal(await page.getAttribute('#repo-link', 'href'), null);
+      assert.equal(await page.isVisible('#repo-link'), false);
+    }
+    await page.fill('#sync-repo', 'https://github.com/Org/Vault.git/');
+    await reopen();
+    assert.equal(await page.getAttribute('#repo-link', 'href'), 'https://github.com/Org/Vault');
+    assert.ok(await page.isVisible('#repo-link'));
+    await page.selectOption('#sync-scope', 'all');
+    await page.fill('#sync-token', 'temporary');
+    await page.click('#settings-back');
+    await page.click('#settings-btn');
+    await page.waitForSelector('#sync-enabled:enabled');
+    assert.equal(await page.inputValue('#sync-token'), 'temporary');
+    await page.evaluate(() => { chrome.permissions.request = async () => false; });
+    await page.click('#sync-form button[type=submit]');
+    await page.waitForSelector('#sync-status.error');
+    await reopen();
+    assert.equal(await page.inputValue('#sync-token'), 'temporary');
+    assert.equal(await page.inputValue('#sync-scope'), 'all');
+    assert.equal(await page.getAttribute('#repo-link', 'href'), 'https://github.com/Org/Vault');
+    assert.deepEqual(await page.evaluate(() => chrome.storage.local.get(['syncDraft', 'githubSync'])), {});
+    await page.click('#sync-enabled');
+    await reopen();
+    assert.deepEqual(await page.evaluate(() => chrome.storage.session.get('syncDraft')), {});
+    assert.equal(await page.isVisible('#sync-repo'), false);
+    await page.click('#settings-back');
+  });
+
   await t.test('popup syncs after leaving settings and forgets credentials when disabled', async () => {
     await worker.evaluate(() => {
       globalThis.writes = [];
@@ -185,11 +223,23 @@ test('Chromium extension', { timeout: 60000 }, async t => {
       [], [{ text: 'background test', pinned: false, category: '', tags: [] }]
     ]);
     assert.equal(await page.inputValue('#sync-token'), '');
+    assert.deepEqual(await page.evaluate(() => chrome.storage.session.get('syncDraft')), {});
+    assert.equal(await page.getAttribute('#repo-link', 'href'), 'https://github.com/owner/vault');
     await page.click('#sync-pull');
     await page.getByText('0 added locally', { exact: false }).waitFor();
+    await page.fill('#sync-repo', 'another/vault');
+    assert.ok(await page.isDisabled('#sync-pull'));
+    assert.ok(await page.locator('#sync-token').evaluate(input => input.required));
+    await page.fill('#sync-token', 'replacement');
+    await page.reload();
+    await page.click('#settings-btn');
+    await page.waitForSelector('#sync-enabled:enabled');
+    assert.equal(await page.inputValue('#sync-token'), 'replacement');
+    assert.equal(await page.evaluate(async () => (await chrome.storage.local.get('githubSync')).githubSync.repo), 'owner/vault');
     await page.click('#sync-enabled');
     await page.waitForSelector('#sync-enabled[aria-checked="false"]');
     assert.deepEqual(await page.evaluate(() => chrome.storage.local.get('githubSync')), {});
+    assert.deepEqual(await page.evaluate(() => chrome.storage.session.get('syncDraft')), {});
     await page.click('#settings-back');
   });
 

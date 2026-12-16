@@ -416,6 +416,15 @@ function queueSync(config) {
   return task;
 }
 
+// Complete draft cleanup even if the popup closed while GitHub was responding.
+async function clearSyncDraft(config) {
+  if (!config || !api.storage.session) return;
+  const { syncDraft } = await api.storage.session.get('syncDraft');
+  if (syncDraft && (!config.enabled || syncDraft.id === config.draftId)) {
+    await api.storage.session.remove('syncDraft');
+  }
+}
+
 async function syncSnapshot(config) {
   if (!config) autoQueued = false;
   const { githubSync: saved } = await api.storage.local.get('githubSync');
@@ -423,6 +432,7 @@ async function syncSnapshot(config) {
   if (pull && (!saved || config.repo !== saved.repo)) throw new Error('Save the repository before pulling.');
   if (config && !pull && !config.enabled) {
     await api.storage.local.remove(['githubSync', 'syncStatus']);
+    await clearSyncDraft(config);
     await api.alarms?.clear('retry-sync');
     return {};
   }
@@ -492,6 +502,7 @@ async function syncSnapshot(config) {
     }
     const syncStatus = added + ' synced · ' + new Date().toLocaleString();
     await api.storage.local.set({ githubSync: settings, syncStatus });
+    await clearSyncDraft(config);
     await api.alarms?.clear('retry-sync');
     return { syncStatus };
   } catch (error) {

@@ -51,6 +51,8 @@ The private file and full extension backups use this record format.
 3. In **Settings → GitHub sync**, enter `owner/repo` or a GitHub repository URL and the extension token. Choose **Pinned** (default), **Unpinned** or **All**. Click **Save & sync** and allow GitHub API access.
 4. Open **My prompts** on [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/), enter the same repository and the read-only token. Refresh to load changes. To restore a selection with categories, tags and pin states, turn off simple mode, export and import the file into the extension.
 
+The GitHub icon opens the repository in a new tab when the address is valid. You can leave the popup to copy your token. The extension keeps the unfinished repository, token and upload scope in session storage until you save successfully, turn off sync or restart the browser. Background sync uses only saved settings. A blank token keeps the saved token for the same repository.
+
 Sync is off by default. Local edits are saved immediately and batched for background upload after about one second. Automatic sync retries network and temporary server failures after about five minutes. Check status or retry in Settings.
 
 **Incremental sync** appends missing records to `easy-prompts-data/prompts.json` on the default branch (1 MB limit). The filter applies to uploads only. After saving, choose **Pull to local** to append missing records from the whole remote file. Matching records can receive updated categories and tags. Text edits and pin changes keep both versions. Only the private BYOK view of Awesome Prompt can explicitly remove remote entries. Sync never propagates deletions, so pulling can restore locally deleted prompts.

@@ -40,3 +40,8 @@
 #sync-status { flex: 1; min-width: 0; }
 .sync-info a { color: #2864b4; font-size: 12px; text-decoration: none; white-space: nowrap; }
 .sync-info a:hover, .sync-info a:focus-visible { text-decoration: underline; }
+
+.repo-field { position: relative; }
+#sync-fields #sync-repo { padding-right: 34px; }
+#repo-link { position: absolute; bottom: 1px; right: 2px; width: 28px; height: 27px; display: grid; place-items: center; color: #536984; border-radius: 4px; }
+#repo-link:is(:hover, :focus-visible) { color: #245e9e; background: #eaf1fa; }
