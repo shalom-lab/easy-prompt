@@ -18,11 +18,11 @@
 ![Easy prompt](images/promotional_tile_large.png)
 
 > 💡 **寻找优质提示词？**  
-> 访问 [Awesome Prompt 提示词市场](https://shalom-lab.github.io/awesome-prompt/) 发现、分享和使用来自社区的精选提示词！
+> 访问 [精选提示词](https://shalom-lab.github.io/awesome-prompt/)，发现并分享社区作品。
 
 ## 用 Easy Prompt 同步到 Awesome Prompt
 
-[公开市场](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，使用完整模式导出，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Append**。
+[精选提示词](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，使用完整模式导出，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Append**。
 
 ### 分类和标签
 
@@ -39,7 +39,7 @@
 ```
 
 - 只使用这四个字段，不迁移旧版注释。缺失标签时按空列表处理。
-- 公开市场继续兼容 `prompt/category/keywords`，插件导入时将正文映射到 `text`，标签映射到 `tags`。完整导出保留分类和标签，简单模式仅保留正文。
+- 精选提示词与私有库共用 `text`、`category`、`tags`。从网页直接添加到私有库的副本默认未钉住、未收藏。个人状态 `pinned`、`favorite` 及可选的收藏同步时间戳 `favoriteUpdatedAt` 仅用于私有数据。
 - 正文和钉住状态相同即视为同一记录。自动上传追加新记录并合并星标变更。已同步的提示词请在网页整理分类和标签，然后在插件点 **Pull to local**，以远端的分类和标签更新本地。
 
 <a name="github-sync"></a>
@@ -130,7 +130,7 @@
 - **收藏**　点击列表或编辑框的星标。**Favorites only** 可与 **All / Pinned / Unpinned** 组合。收藏不改变钉住状态或上传范围。
 - **管理**　点击 **Import** 左侧的眼睛图标可收起或展开输入区。搜索正文、分类或标签。点击搜索框右侧的筛选按钮，可按钉住状态筛选或进入多选。清空搜索、关闭仅收藏并选 **All** 后可以拖动排序。双击内容可编辑。
 - **批量删除**　点击筛选右侧的多选图标，用 **Select all** 全选当前结果，用 **Unselect all** 取消全选。部分选中时点 **Clear** 可清空选择。搜索或筛选时，隐藏的记录会取消选中。按 Delete 预览，按 Enter 确认或 Esc 取消。单条记录也可以点击正文后按 Delete。
-- **备份**　**Export** 导出本地 JSON 文件。**Import** 支持字符串数组和包含 `text`、`category`、`tags`、`pinned` 的对象数组。旧格式缺少 `pinned` 时默认钉住。**Append** 保留现有记录，跳过正文和图钉状态都相同的新条目。**Replace** 用文件完整替换列表，请先备份。
+- **备份**　**Export** 导出本地 JSON 文件。**Import** 支持字符串数组和包含 `text`、`category`、`tags`、`pinned` 的对象数组。导入时缺少 `pinned` 仍默认钉住。旧版 `prompt` / `keywords` 导出文件也能读取。**Append** 保留现有记录，跳过正文和图钉状态都相同的新条目。**Replace** 用文件完整替换列表，请先备份。
 - **网站权限**　工具栏里的齿轮可管理所有网站访问权限。通常可保持关闭。只有网页右键插入失败时才考虑开启。保存、复制和导出均无需此权限。
 
 ## 本地开发

@@ -196,7 +196,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
   await t.test('market JSON preserves searchable categories and tag chips', async () => {
     await page.reload();
     await count(1);
-    await upload([{prompt: 'example', category: 'Graphics', keywords: ['UI', 'Web design', 'Draft']}]);
+    await upload([{text: 'example', category: 'Graphics', tags: ['UI', 'Web design', 'Draft']}]);
     await page.click('.import-append-btn');
     await page.fill('#search-input', 'graphics');
     await count(1);

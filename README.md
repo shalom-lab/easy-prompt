@@ -16,13 +16,13 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 </div>
 
 > 💡 **Looking for amazing prompts?**  
-> Visit our [Awesome Prompt Market](https://shalom-lab.github.io/awesome-prompt/) to discover, share and use curated prompts from the community!
+> Visit our [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) to discover, share and use curated prompts from the community!
 
 ![Easy prompt](images/promotional_tile_large.png)
 
 ## Use Easy Prompt with Awesome Prompt
 
-Browse the [public market](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection in full mode and choose **Import → Append** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
+Browse [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection in full mode and choose **Import → Append** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
 
 ### Categories and tags
 
@@ -39,7 +39,7 @@ The private file and full extension backups use this record format.
 ```
 
 - Only these four fields are used. Older annotations are not migrated. Missing tags default to an empty array.
-- The public catalog still supports `prompt/category/keywords`. Extension import maps these to `text/category/tags`. Full export retains category and tags. Simple export keeps only text.
+- Featured Prompts and your private library both use `text`, `category` and `tags`. Adding directly to your private library on the website creates an unpinned, unstarred copy. Only private records carry `pinned`, `favorite` and the optional `favoriteUpdatedAt` sync timestamp.
 - Sync matches records on text and pin state. Uploads append new records and merge newer favorite changes. Organize existing synced prompts in the web app, then choose **Pull to local** to refresh local categories and tags.
 
 <a name="github-sync"></a>
@@ -128,7 +128,7 @@ The extension stores the token locally without additional encryption. Turn off *
 - **Favorites** — star a prompt in the list or editor. Combine **Favorites only** with **All / Pinned / Unpinned**. Stars do not change pin state or upload scope.
 - **Manage** the list by searching text, categories or tags. Click the filter button beside search for pin filters and multi-select. Clear search, turn off Favorites only and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
 - **Delete** one prompt by clicking its text and pressing Delete. For multiple prompts, use the checklist beside the filter, then use **Select all** or **Unselect all** for the visible results. **Clear** resets a partial selection. Changing the search or filter clears hidden selections. Press Delete to preview, then Enter to confirm or Esc to cancel.
-- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches on text and pin state and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
+- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Imports without `pinned` still default to pinned. Older `prompt` / `keywords` exports remain readable. **Append** skips exact matches on text and pin state and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
 
 Prompts are stored locally. The gear opens **Settings**. Leave **Access to all sites** off unless right-click insertion fails. Saving, copying and exporting work without it.
 

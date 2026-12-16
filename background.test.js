@@ -347,12 +347,27 @@ test('an empty remote file cannot clear local prompts on pull', async () => {
   assert.deepEqual(uploads, [[]]);
 });
 
+test('old backups and featured prompt imports retain the original defaults and explicit states', async () => {
+  const saved = { text: 'saved', category: 'Work', tags: ['notes'], favorite: true, favoriteUpdatedAt: 42 };
+  const { list, run } = extension([saved]);
+  await run({ type: 'append', items: [
+    { prompt: 'old', category: 'Design', keywords: ['Web design'] },
+    { text: 'new', category: 'Design', tags: ['Web design'] },
+    { text: 'personal', category: '', tags: [], pinned: false, favorite: true, favoriteUpdatedAt: 50 }
+  ] });
+  const items = await list();
+  assert.deepEqual(Array.from(items, p => [p.text, p.pinned, !!p.favorite, p.favoriteUpdatedAt]), [
+    ['saved', true, true, 42], ['old', true, false, undefined], ['new', true, false, undefined], ['personal', false, true, 50]
+  ]);
+  for (const item of items.slice(1, 3)) assert.deepEqual(Array.from(item.tags), ['Web design']);
+});
+
 test('tags are deduplicated and market imports retain multiword tags', async () => {
   const { list, run } = extension([
     { text: 'legacy', tags: [' 文档', '工作 ', '文档'], pinned: false },
     { text: 'cleared', pinned: true, tags: [] }
   ]);
-  await run({ type: 'append', items: [{ prompt: 'market', category: 'Design', keywords: ['UI', 'Web design'] }] });
+  await run({ type: 'append', items: [{ text: 'market', category: 'Design', tags: ['UI', 'Web design'] }] });
   const items = await list();
   assert.deepEqual(Array.from(items[0].tags), ['文档', '工作']);
   assert.equal(items[1].tags.length, 0);
