@@ -20,6 +20,43 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 ![Easy prompt](images/promotional_tile_large.png)
 
+## Use Easy Prompt with Awesome Prompt
+
+Browse the [public market](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection in full mode and choose **Import → Append** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
+
+### Categories and tags
+
+In **Settings → Categories**, enter one category per line. The list saves locally, skips blank lines and duplicates, and always includes 未分类 (Uncategorized). Double-click a prompt and choose a **Category** before saving. Removing an option leaves existing prompts unchanged.
+
+In the extension, press Space to add a tag. Enter up to three unique tags per prompt. Click × or press Backspace in the empty field to remove one. Saving includes the last tag. Extra tags from the website or imports are preserved.
+
+In **My prompts**, choose **Category & tags**. Enter a category, separate tags with spaces and press Enter to add them. Select several cards and choose **Organize** to replace only the checked fields. Saving requires Contents write permission for the private repository. Filter by category, tags and pin status together. Public submission tags are entered separately.
+
+The private file and full extension backups use this record format.
+
+```json
+[{"text":"Summarize the meeting","pinned":true,"category":"Office","tags":["work","notes"]}]
+```
+
+- Only these four fields are used. Older annotations are not migrated. Missing tags default to an empty array.
+- The public catalog still supports `prompt/category/keywords`. Extension import maps these to `text/category/tags`. Full export retains category and tags. Simple export keeps only text.
+- Sync matches records on text and pin state. Uploads only append new records. Organize existing synced prompts in the web app, then choose **Pull to local** to refresh local categories and tags.
+
+<a name="github-sync"></a>
+
+### Connect a private library (BYOK)
+
+1. Create a **private GitHub repository** with any name. Initialize it with a README. Keep tokens out of the repository.
+2. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to that repository. Grant **Contents → Read and write** for the extension. Use a separate **Contents → Read-only** token for the website.
+3. In **Settings → GitHub sync**, enter `owner/repo` or a GitHub repository URL and the extension token. Choose **Pinned** (default), **Unpinned** or **All**. Click **Save & sync** and allow GitHub API access.
+4. Open **My prompts** on [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/), enter the same repository and the read-only token. Refresh to load changes. To restore a selection with categories, tags and pin states, turn off simple mode, export and import the file into the extension.
+
+Sync is off by default. Local edits are saved immediately and batched for background upload after about one second. Automatic sync retries network and temporary server failures after about five minutes. Check status or retry in Settings.
+
+**Incremental sync** appends missing records to `easy-prompts-data/prompts.json` on the default branch (1 MB limit). The filter applies to uploads only. After saving, choose **Pull to local** to append missing records from the whole remote file. Matching records can receive updated categories and tags. Text edits and pin changes keep both versions. Only the private BYOK view of Awesome Prompt can explicitly remove remote entries. Sync never propagates deletions, so pulling can restore locally deleted prompts.
+
+The extension stores the token locally without additional encryption. Turn off **GitHub sync** in the popup settings to clear it. The website holds credentials in page memory until you disconnect or return to the market. Both clients contact GitHub directly. Turning sync off leaves the snapshot and Git history intact.
+
 ## 💻️ UI
 
 ### Save Prompts
@@ -86,11 +123,11 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 ## Usage
 
-- **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and an optional remark, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
+- **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and optional tags, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
 - **Insert** a pinned prompt by right-clicking an editable text box and choosing **Insert Prompt**. New entries start unpinned. Click the pin to enable insertion or use the copy button for any entry.
-- **Manage** the list by searching text or remarks. Hover over the search bar or use Tab to reveal the pin filter and multi-select controls. Clear search and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
+- **Manage** the list by searching text, categories or tags. Hover over the right end of the search bar or use Tab to reveal the pin filter and multi-select controls. Clear search and select **All** to reorder by dragging. Double-click a prompt to edit it. Click the eye icon to the left of **Import** to toggle the input area.
 - **Delete** one prompt by clicking its text and pressing Delete. For multiple prompts, use the checklist beside the filter, then use **Select all** or **Unselect all** for the visible results. **Clear** resets a partial selection. Changing the search or filter clears hidden selections. Press Delete to preview, then Enter to confirm or Esc to cancel.
-- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `remark` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches across all three fields and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
+- **Back up** with **Export**. **Import** reads a JSON array of strings or objects with `text`, `category`, `tags` and `pinned`. Legacy entries without `pinned` are pinned by default. **Append** skips exact matches on text and pin state and keeps all existing entries. **Replace** overwrites the entire list, so export a backup first.
 
 Prompts are stored locally. The gear opens **Settings**. Leave **Access to all sites** off unless right-click insertion fails. Saving, copying and exporting work without it.
 

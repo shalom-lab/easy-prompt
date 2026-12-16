@@ -25,24 +25,41 @@ const LEGACY_HOST_ORIGINS = [
 const DEFAULT_PROMPTS = [
   {
     text: '开局一个碗，结局一根绳。发挥你的想象力，撰写一段波澜壮阔的关于一个王朝兴衰的历史故事',
-    remark: '',
+    tags: [],
     pinned: true
   },
   {
     text: 'Begin with a bowl and end with a rope. Unleash your imagination to craft an epic historical tale.',
-    remark: '',
+    tags: [],
     pinned: true
   }
 ];
 
 function normalize(item) {
   if (typeof item === 'string') item = { text: item };
-  const { text, remark = '', pinned = true } = item ?? {};
-  if (typeof text !== 'string' || !text.trim() ||
-      typeof remark !== 'string' || typeof pinned !== 'boolean') {
-    throw new Error('Invalid prompt. Check the text, remark and pinned fields.');
+  // Public catalog exports use prompt/keywords. Private records use text/tags.
+  const { text = item?.prompt, pinned = true, category = '', tags = item?.prompt === undefined ? [] : item.keywords ?? [] } = item ?? {};
+  if (typeof text !== 'string' || !text.trim() || typeof pinned !== 'boolean') {
+    throw new Error('Invalid prompt. Check the text and pinned fields.');
   }
-  return { text, remark, pinned };
+  if (typeof category !== 'string' || !Array.isArray(tags) || tags.some(t => typeof t !== 'string')) {
+    throw new Error('Expected a category string and an array of tags.');
+  }
+  return { text, pinned, category: category.trim(), tags: [...new Set(tags.map(t => t.trim()).filter(Boolean))] };
+}
+
+const recordKey = p => JSON.stringify([p.text, p.pinned]);
+
+function appendUnique(items, incoming) {
+  const keys = new Set(items.map(recordKey));
+  const before = items.length;
+  for (const item of incoming) {
+    const value = recordKey(item);
+    if (keys.has(value)) continue;
+    items.push(item);
+    keys.add(value);
+  }
+  return items.length - before;
 }
 
 function newItem(item) {
@@ -92,6 +109,7 @@ async function applyAction(action) {
       return prompts;
     case 'add': {
       const item = newItem({ ...action.item, pinned: false });
+      if (item.tags.length > 3) throw new Error('Up to 3 tags.');
       prompts.push(item);
       result.id = item.id;
       break;
@@ -109,7 +127,13 @@ async function applyAction(action) {
       if (index < 0) throw conflict;
       const item = prompts[index];
       // A changed item gets a new ID so stale menus and dialogs cannot target it.
-      if (action.type === 'edit') prompts[index] = newItem({ ...action.item, pinned: item.pinned });
+      if (action.type === 'edit') {
+        const edited = newItem({ ...item, ...action.item, pinned: item.pinned });
+        if (edited.tags.length > 3 && edited.tags.some(tag => !item.tags.includes(tag))) {
+          throw new Error('Up to 3 tags.');
+        }
+        prompts[index] = edited;
+      }
       if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
       break;
     }
@@ -138,15 +162,29 @@ async function applyAction(action) {
         prompts = imported;
         break;
       }
-      const key = p => JSON.stringify([p.text, p.remark, p.pinned]);
-      const keys = new Set(prompts.map(key));
-      for (const item of imported) {
-        const value = key(item);
-        if (keys.has(value)) continue;
-        prompts.push(item);
-        keys.add(value);
+      if (action.fromRemote) {
+        // Metadata is editable in Awesome Prompt. Never change the local text or pin.
+        const metadata = new Map();
+        imported.forEach((item, i) => {
+          const source = action.items[i];
+          if (!metadata.has(recordKey(item))) metadata.set(recordKey(item), {
+            category: source.category === undefined ? undefined : item.category,
+            tags: source.tags === undefined ? undefined : item.tags
+          });
+        });
+        result.updated = 0;
+        for (const item of prompts) {
+          const patch = metadata.get(recordKey(item));
+          if (!patch) continue;
+          const category = patch.category ?? item.category;
+          const tags = patch.tags ?? item.tags;
+          if (category === item.category && JSON.stringify(tags) === JSON.stringify(item.tags)) continue;
+          Object.assign(item, { category, tags });
+          result.updated++;
+          changed = true;
+        }
       }
-      result.added = prompts.length - raw.length;
+      result.added = appendUnique(prompts, imported);
       if (!changed && !result.added) return result;
       break;
     }
@@ -159,7 +197,8 @@ async function applyAction(action) {
 
 chrome.runtime.onMessage.addListener((action, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
-  run(action).then(
+  const task = action.type === 'sync' ? queueSync(action) : run(action);
+  task.then(
     reply,
     error => reply({ error: error.message })
   );
@@ -180,7 +219,7 @@ async function bootstrap() {
 }
 
 chrome.runtime.onInstalled.addListener(bootstrap);
-chrome.runtime.onStartup.addListener(bootstrap);
+chrome.runtime.onStartup.addListener(async () => { await bootstrap(); scheduleSync(); });
 
 function insertTextIntoActiveElement(text) {
   let el = document.activeElement;
@@ -276,7 +315,7 @@ async function rebuildMenus() {
   if (!pinned.length) return;
   await menuCall('create', { id: 'insertPromptParent', title: 'Insert Prompt', contexts: ['editable'] });
   // Tags and truncated titles can match. Include a numbered preview only on collisions.
-  const titles = pinned.map(item => menuTitle(item.remark.trim() || item.text));
+  const titles = pinned.map(item => menuTitle(item.tags.join(' ') || item.text));
   const seen = new Set();
   const duplicates = new Set();
   for (const title of titles) {
@@ -285,7 +324,7 @@ async function rebuildMenus() {
   }
   for (const [i, item] of pinned.entries()) {
     const label = titles[i];
-    const prefix = item.remark.trim() ? label + ' · ' : '';
+    const prefix = item.tags.length ? label + ' · ' : '';
     await menuCall('create', {
       id: 'insert_prompt_' + item.id,
       parentId: 'insertPromptParent',
@@ -314,8 +353,134 @@ async function scheduleMenus() {
 
 chrome.storage.onChanged.addListener(({ prompts }, area) => {
   if (area !== 'local' || !prompts) return;
-  const pinnedIds = items => Array.isArray(items) && items.filter(item => item?.pinned).map(item => item.id);
+  scheduleSync();
+  const pinnedIds = items => Array.isArray(items) && items.filter(item => item?.pinned).map(item => [item.id, item.tags]);
   if (JSON.stringify(pinnedIds(prompts.oldValue)) !== JSON.stringify(pinnedIds(prompts.newValue))) {
     scheduleMenus();
   }
+});
+
+function decodeSnapshot(file) {
+  try {
+    if (!file.sha || file.type !== 'file' || file.encoding !== 'base64') throw new Error();
+    const bytes = Uint8Array.from(atob(file.content), c => c.charCodeAt(0));
+    const records = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!Array.isArray(records)) throw new Error();
+    for (const item of records) {
+      if (typeof item?.text !== 'string' || typeof item.pinned !== 'boolean') throw new Error();
+      normalize(item);
+    }
+    return records;
+  } catch {
+    throw new Error('Invalid or oversized remote file. Nothing changed.');
+  }
+}
+
+// Keep network requests off the local edit queue. Serialize snapshot writes.
+let syncQueue = Promise.resolve();
+function queueSync(config) {
+  const task = syncQueue.then(() => syncSnapshot(config));
+  syncQueue = task.catch(() => {});
+  return task;
+}
+
+async function syncSnapshot(config) {
+  if (!config) autoQueued = false;
+  const { githubSync: saved } = await api.storage.local.get('githubSync');
+  const pull = config?.pull;
+  if (pull && (!saved || config.repo !== saved.repo)) throw new Error('Save the repository before pulling.');
+  if (config && !pull && !config.enabled) {
+    await api.storage.local.remove(['githubSync', 'syncStatus']);
+    await api.alarms?.clear('retry-sync');
+    return {};
+  }
+  if (!config && !saved) return {};
+  const { repo, scope, token } = pull ? saved : config || saved;
+  const match = /^(?:https:\/\/github\.com\/)?([a-z0-9-]+\/[a-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(repo.trim());
+  if (!match || /\/\.{1,2}$/.test(match[1]) || !['all', 'pinned', 'unpinned'].includes(scope)) {
+    throw new Error('Enter a GitHub repository (owner/name).');
+  }
+  const name = match[1].toLowerCase();
+  const previous = saved?.repo === name ? saved : null;
+  const key = token.trim() || previous?.token;
+  if (!key) throw new Error('Enter a token for this repository.');
+  const settings = { repo: name, scope, token: key };
+  const base = 'https://api.github.com/repos/' + name;
+  const file = base + '/contents/easy-prompts-data/prompts.json';
+  const request = async (url, options) => {
+    try {
+      return await fetch(url, {
+        ...options, headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15000)
+      });
+    } catch {
+      throw new Error('Cannot reach GitHub. Check access and retry.');
+    }
+  };
+  const check = response => {
+    if (!response.ok) throw new Error('GitHub ' + response.status + ' · Check repository, token and Contents permissions.');
+  };
+  try {
+    if (!config) {
+      await api.alarms?.create('retry-sync', { delayInMinutes: 5 });
+      await api.storage.local.set({ syncStatus: 'Syncing…' });
+    }
+    const info = await request(base);
+    check(info);
+    if ((await info.json()).private !== true) throw new Error('Only private repositories are allowed.');
+    const items = pull ? [] : (await run({ type: 'list' })).map(normalize)
+      .filter(item => scope === 'all' || item.pinned === (scope === 'pinned'));
+    let added;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await request(file);
+      let remote;
+      let records = [];
+      if (response.status !== 404 || pull) {
+        check(response);
+        remote = await response.json();
+        records = decodeSnapshot(remote);
+      }
+      if (pull) {
+        const result = records.length ? await run({ type: 'append', fromRemote: true, items: records }) : { added: 0 };
+        return { added: result.added, updated: result.updated || 0 };
+      }
+      added = appendUnique(records, items);
+      if (remote && !added) break;
+      const bytes = new TextEncoder().encode(JSON.stringify(records.map(normalize), null, 2) + '\n');
+      if (bytes.length > 1000000) throw new Error('Merged file exceeds 1 MB. No changes uploaded.');
+      const content = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+      const result = await request(file, {
+        method: 'PUT',
+        body: JSON.stringify({ message: 'Append Easy Prompt records', content, sha: remote?.sha })
+      });
+      if ([409, 422].includes(result.status) && attempt < 2) continue;
+      check(result);
+      break;
+    }
+    const syncStatus = added + ' synced · ' + new Date().toLocaleString();
+    await api.storage.local.set({ githubSync: settings, syncStatus });
+    await api.alarms?.clear('retry-sync');
+    return { syncStatus };
+  } catch (error) {
+    if (!config) {
+      const retryable = /Cannot reach|GitHub (5|429|409)/.test(error.message);
+      if (!retryable) await api.alarms?.clear('retry-sync');
+      await api.storage.local.set({ syncStatus: error.message + (retryable ? ' Retrying in 5 min.' : '') });
+    }
+    throw error;
+  }
+}
+
+let syncTimer;
+let autoQueued = false;
+function scheduleSync() {
+  if (syncTimer || autoQueued) return;
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    autoQueued = true;
+    queueSync().catch(() => {});
+  }, 900);
+}
+chrome.alarms?.onAlarm.addListener(alarm => {
+  if (alarm.name === 'retry-sync') scheduleSync();
 });

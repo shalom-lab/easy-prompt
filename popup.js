@@ -1,7 +1,8 @@
 const api = globalThis.browser ?? chrome;
 const $ = selector => document.querySelector(selector);
 const newPrompt = $('#new-prompt');
-const newRemark = $('#new-remark');
+const newTags = tagEditor($('#new-tags'));
+const editTags = tagEditor($('.modal-tags'));
 const list = $('#prompt-list');
 const search = $('#search-input');
 const filter = $('#pin-filter');
@@ -32,7 +33,7 @@ async function send(action) {
 async function save(button, action, onSuccess) {
   if (button.disabled) return;
   const dialog = button.closest('dialog');
-  const controls = dialog ? dialog.querySelectorAll('button, input, textarea') : [button];
+  const controls = dialog ? dialog.querySelectorAll('button, input, textarea, select') : [button];
   for (const control of controls) control.disabled = true;
   try {
     const result = await send(action);
@@ -80,7 +81,7 @@ function render() {
   const counts = { all: 0, pinned: 0, unpinned: 0 };
   visibleItems = [];
   for (const item of prompts) {
-    if (query && !(item.text + ' ' + item.remark).toLowerCase().includes(query)) continue;
+    if (query && ![item.text, item.category, ...item.tags].join(' ').toLowerCase().includes(query)) continue;
     const type = item.pinned ? 'pinned' : 'unpinned';
     counts.all++;
     counts[type]++;
@@ -115,7 +116,7 @@ function render() {
 }
 
 // Map the full label to one of 12 hues, independent of list order and pin state.
-function remarkHue(label) {
+function tagHue(label) {
   let hash = 0;
   for (const char of label.normalize()) {
     hash = (hash * 31 + char.codePointAt(0)) >>> 0;
@@ -131,11 +132,18 @@ function makeRow(item) {
   row.classList.toggle('is-pinned', item.pinned);
   const text = row.querySelector('.prompt-text');
   text.textContent = item.text;
-  const remark = row.querySelector('.prompt-remark');
-  remark.textContent = item.remark.trim();
-  remark.hidden = !remark.textContent;
-  if (!remark.hidden) remark.style.setProperty('--remark-hue', remarkHue(remark.textContent));
-  text.title = remark.hidden ? item.text : remark.textContent + '\n' + item.text;
+  const chips = row.querySelector('.prompt-tags');
+  const labels = item.tags.length ? item.tags : [item.category].filter(Boolean);
+  chips.hidden = !labels.length;
+  for (const tag of labels.slice(0, 3)) {
+    const chip = document.createElement('span');
+    chip.textContent = tag;
+    chip.style.setProperty('--tag-hue', tagHue(tag));
+    chips.appendChild(chip);
+  }
+  if (labels.length > 3) chips.append('+' + (labels.length - 3));
+  text.title = [item.category, item.tags.join(' · '), item.text]
+    .filter((s, i, a) => s && a.indexOf(s) === i).join('\n');
 
   const pin = row.querySelector('.pin-btn');
   pin.title = item.pinned ? 'Pinned: click to unpin' : 'Notepad only — pin to enable insert';
@@ -158,6 +166,72 @@ function makeRow(item) {
   return row;
 }
 
+function tagEditor(input) {
+  const field = input.parentElement;
+  const limit = 3;
+  const counter = field.parentElement.querySelector('#tag-count');
+  let tags = [];
+
+  function draw() {
+    field.querySelectorAll('button').forEach(button => button.remove());
+    for (const tag of tags) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.textContent = tag + ' ×';
+      chip.title = 'Remove ' + tag;
+      chip.style.setProperty('--tag-hue', tagHue(tag));
+      chip.onclick = () => {
+        tags = tags.filter(value => value !== tag);
+        draw();
+        input.focus();
+      };
+      field.insertBefore(chip, input);
+    }
+    if (counter) counter.textContent = tags.length + ' / ' + limit;
+    input.placeholder = tags.length >= limit ? '' : tags.length ? 'Add tag' :
+      counter ? 'Press Space to add a tag' : 'Tags · Space to add · max 3';
+  }
+
+  function commit(final) {
+    const parts = input.value.split(/\s+/u);
+    const pending = final ? '' : parts.pop();
+    const extra = [];
+    for (const part of parts) {
+      if (!part || tags.includes(part)) continue;
+      if (tags.length < limit) tags.push(part);
+      else extra.push(part);
+    }
+    input.value = [...extra, pending].filter(Boolean).join(' ');
+    draw();
+    if (extra.length) {
+      showToast('Up to 3 tags. Remove an extra tag to continue.', true);
+      input.focus();
+      return null;
+    }
+    return [...tags];
+  }
+  input.oninput = event => {
+    if (!event.isComposing && /\s/u.test(input.value)) commit(false);
+  };
+  input.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Backspace' && !input.value && tags.length && !event.repeat) {
+      event.preventDefault();
+      tags.pop();
+      draw();
+    }
+  };
+  return {
+    read: () => commit(true),
+    matches: values => !input.value && JSON.stringify(tags) === JSON.stringify(values),
+    reset(values = []) {
+      tags = [...values];
+      input.value = '';
+      draw();
+    }
+  };
+}
+
 function saveShortcut(event) {
   if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
@@ -168,34 +242,38 @@ function saveShortcut(event) {
 $('#composer-panel').onkeydown = $('#edit').onkeydown = saveShortcut;
 $('#add-btn').onclick = () => {
   const text = newPrompt.value;
-  const remark = newRemark.value;
   if (!text.trim()) return newPrompt.focus();
-  save($('#add-btn'), { type: 'add', item: { text, remark: remark.trim() } }, ({ id }) => {
-    if (newPrompt.value === text && newRemark.value === remark) {
-      newPrompt.value = newRemark.value = '';
+  const tags = newTags.read();
+  if (!tags) return;
+  save($('#add-btn'), { type: 'add', item: { text, tags } }, ({ id }) => {
+    if (newPrompt.value === text && newTags.matches(tags)) {
+      newPrompt.value = '';
+      newTags.reset();
     }
     addedId = id;
     revealAdded();
   });
 };
 
-function edit(item) {
+async function edit(item) {
   const dialog = $('#edit');
   const text = dialog.querySelector('textarea');
-  const remark = dialog.querySelector('input');
   const button = dialog.querySelector('.save');
+  const category = $('#edit-category');
+  await populateCategories(category, item.category);
+  if (dialog.open) return;
+  const initialCategory = category.value;
   text.value = item.text;
-  remark.value = item.remark;
+  editTags.reset(item.tags);
   // Form controls normalize line endings. Preserve the original value of untouched fields.
   const initialText = text.value;
-  const initialRemark = remark.value;
   button.onclick = () => {
     if (!text.value.trim()) return text.focus();
-    const edited = {
-      text: text.value === initialText ? item.text : text.value,
-      remark: remark.value === initialRemark ? item.remark : remark.value.trim()
-    };
-    if (edited.text === item.text && edited.remark === item.remark) return dialog.close();
+    const tags = editTags.read();
+    if (!tags) return;
+    const edited = { text: text.value === initialText ? item.text : text.value, tags };
+    if (category.value !== initialCategory) edited.category = category.value;
+    if (edited.text === item.text && editTags.matches(item.tags) && edited.category === undefined) return dialog.close();
     save(button, { type: 'edit', id: item.id, item: edited }, () => dialog.close());
   };
   dialog.showModal();
@@ -219,7 +297,22 @@ $('#composer-toggle').onclick = event => {
   button.title = collapsed ? 'Show input' : 'Hide input';
   button.setAttribute('aria-label', button.title);
 };
-search.oninput = render;
+const searchBar = search.closest('.search-container');
+function hideSearchTools() {
+  searchBar.classList.remove('over-tools');
+}
+search.oninput = () => {
+  hideSearchTools();
+  render();
+};
+searchBar.onpointerleave = hideSearchTools;
+searchBar.onpointermove = event => {
+  if (event.buttons) return;
+  const right = searchBar.getBoundingClientRect().right;
+  const gap = parseFloat(getComputedStyle(searchBar).columnGap);
+  const start = right - filter.offsetWidth - selectMode.offsetWidth - gap;
+  searchBar.classList.toggle('over-tools', event.clientX >= start);
+};
 
 const filterMenu = $('#filter-menu');
 const options = [...filterMenu.querySelectorAll('button')];
@@ -346,6 +439,13 @@ function confirmDelete(items) {
 deleteSelected.onclick = () => confirmDelete(visibleItems.filter(item => selection.has(item.id)));
 document.addEventListener('keydown', event => {
   if (event.isComposing || event.defaultPrevented) return;
+  if (!$('#settings').hidden) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      $('#settings-back').click();
+    }
+    return;
+  }
   if ($('dialog[open]')) {
     if ($('#delete').open && event.key === 'Enter' && (event.repeat || event.ctrlKey || event.metaKey || event.altKey)) event.preventDefault();
     return;
@@ -405,7 +505,7 @@ $('#export-btn').onclick = async () => {
   try {
     const items = loadError
       ? (await api.storage.local.get('prompts')).prompts
-      : (await send({ type: 'list' })).map(({ text, remark, pinned }) => ({ text, remark, pinned }));
+      : (await send({ type: 'list' })).map(({ id, ...record }) => record);
     if (items === undefined) throw new Error('No saved data to export.');
     const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -458,69 +558,5 @@ list.ondrop = async event => {
 list.ondragend = () => {
   if (dragging) render();
 };
-
-const settings = $('#settings');
-const access = $('#site-access');
-const retry = $('#permission-retry');
-const permissionStatus = $('#permission-state-text');
-const allSites = { origins: ['<all_urls>'] };
-let updatingAccess = false;
-
-$('#settings-btn').onclick = () => {
-  settings.showModal();
-  updateAccess();
-};
-retry.onclick = () => updateAccess();
-access.onclick = () => updateAccess(access.getAttribute('aria-checked') !== 'true');
-
-async function updateAccess(enable) {
-  if (updatingAccess) return;
-  updatingAccess = true;
-  access.setAttribute('aria-disabled', 'true');
-  retry.setAttribute('aria-disabled', 'true');
-  permissionStatus.className = '';
-  permissionStatus.textContent = enable === undefined ? 'Checking access…' : 'Updating access…';
-  let changeError = enable ? 'Could not turn on access. It is still off.' : 'Could not turn off access. It is still on.';
-  try {
-    if (enable === true && !await api.permissions.request(allSites)) {
-      changeError = 'Request declined. Access is off.';
-    }
-    if (enable === false) await api.permissions.remove(allSites);
-  } catch {
-    // Read back the actual permission before reporting a failed change.
-  }
-
-  try {
-    const granted = await api.permissions.contains(allSites);
-    access.setAttribute('aria-checked', String(granted));
-    access.setAttribute('aria-disabled', 'false');
-    access.hidden = false;
-    if (document.activeElement === retry) access.focus();
-    retry.hidden = true;
-    if (enable !== undefined && granted !== enable) {
-      permissionStatus.className = 'error';
-      permissionStatus.textContent = changeError;
-    } else {
-      permissionStatus.className = granted ? 'granted' : '';
-      permissionStatus.textContent = granted ? 'Access is on' : 'Access is off';
-    }
-  } catch {
-    retry.hidden = false;
-    if (document.activeElement === access) retry.focus();
-    access.hidden = true;
-    permissionStatus.className = 'error';
-    permissionStatus.textContent = 'Could not check access. Try again.';
-  } finally {
-    retry.removeAttribute('aria-disabled');
-    updatingAccess = false;
-  }
-}
-
-function syncAccess() {
-  if (settings.open) updateAccess();
-}
-
-api.permissions.onAdded.addListener(syncAccess);
-api.permissions.onRemoved.addListener(syncAccess);
 
 refresh();

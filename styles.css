@@ -91,9 +91,8 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.remark-input,
 .search-input,
-.modal-remark {
+.tag-editor {
   box-sizing: border-box;
   padding: 6px 8px;
   border: 1px solid #ddd;
@@ -103,8 +102,7 @@ button:disabled {
   background: #fff;
 }
 
-.remark-input,
-.modal-remark {
+.tag-editor {
   width: 100%;
   margin-top: 6px;
 }
@@ -135,11 +133,9 @@ input:not([type="checkbox"]):focus,
 
 /* Keep the buttons in the tab order, with no reserved space while idle. */
 @media (hover: hover) and (pointer: fine) {
-  .search-container:not(:hover, :has(
+  .search-container:not(.over-tools):not(:has(
     button:focus-visible,
-    #pin-filter[aria-expanded="true"],
-    #pin-filter:not([value="all"]),
-    #select-mode[aria-pressed="true"]
+    #pin-filter[aria-expanded="true"]
   )) :is(.filter, #select-mode) {
     position: absolute;
     right: 0;
@@ -375,14 +371,21 @@ input:not([type="checkbox"]):focus,
   gap: 8px;
 }
 
-.prompt-remark {
+.prompt-tags {
   flex: none;
   box-sizing: border-box;
-  max-width: min(102px, 40%);
-  padding: 3px 8px;
+  max-width: min(126px, 42%);
+  font-size: 11px;
+  color: #526581;
+}
+.prompt-tags:not([hidden]) { display: flex; align-items: center; gap: 3px; }
+.prompt-tags > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 6px;
   border-radius: 999px;
-  background: hsl(var(--remark-hue) 65% 92%);
-  color: hsl(var(--remark-hue) 58% 25%);
+  background: hsl(var(--tag-hue) 65% 92%);
+  color: hsl(var(--tag-hue) 58% 25%);
   font-size: 11px;
   line-height: 14px;
 }
@@ -393,7 +396,7 @@ input:not([type="checkbox"]):focus,
   gap: 2px;
 }
 
-/* Keep actions in the tab order while the remark occupies their space. */
+/* Keep actions in the tab order while the tags occupy their space. */
 .prompt-item:not(:hover, :has(:focus-visible), .touch:focus-within) .prompt-actions {
   position: absolute;
   right: 8px;
@@ -401,7 +404,7 @@ input:not([type="checkbox"]):focus,
   pointer-events: none;
 }
 
-#prompt-list:not(.selecting) .prompt-item:is(:hover, :has(:focus-visible), .touch:focus-within) .prompt-remark {
+#prompt-list:not(.selecting) .prompt-item:is(:hover, :has(:focus-visible), .touch:focus-within) .prompt-tags {
   display: none;
 }
 
@@ -442,7 +445,7 @@ input:not([type="checkbox"]):focus,
 }
 
 .prompt-text,
-.prompt-remark {
+.prompt-tags {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -556,16 +559,108 @@ input:not([type="checkbox"]):focus,
   color: #333;
 }
 
-.modal-textarea {
-  height: 220px;
-  max-height: 250px;
-  padding: 10px;
+#edit {
+  width: calc(100% - 32px);
+  border-radius: 16px;
+  color: #1c2c45;
+  font: 14px/1.45 system-ui, sans-serif;
+  box-shadow: 0 14px 42px #0b1b3b33;
 }
-
-.modal-remark {
-  margin-top: 10px;
-  padding: 8px 10px;
+#edit::backdrop {
+  background: rgb(22 36 59 / 35%);
+  backdrop-filter: blur(2px);
 }
+#edit svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#edit-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 17px 18px 14px;
+  border: 0;
+  color: inherit;
+  font-weight: 650;
+  font-size: 17px;
+}
+#edit-title svg {
+  padding: 6px;
+  color: #3062cc;
+  background: #edf3ff;
+  border-radius: 9px;
+}
+#edit .modal-body { padding: 0 18px 18px; }
+#edit .modal-body label {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 6px;
+  color: #364962;
+  font-size: 13px;
+  font-weight: 600;
+}
+#tag-count { color: #697993; font-size: 12px; font-weight: 500; }
+#edit :is(.modal-textarea, select, .tag-editor) {
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  border: 1px solid #d5ddea;
+  border-radius: 9px;
+  background: #fff;
+  box-sizing: border-box;
+  min-height: 38px;
+  font: inherit;
+  transition: border-color .15s, box-shadow .15s;
+}
+#edit .modal-textarea {
+  height: clamp(124px, 31vh, 206px);
+  max-height: 230px;
+  padding: 11px 12px;
+  line-height: 1.7;
+}
+.category-control { position: relative; }
+#edit-category { appearance: none; padding: 0 36px 0 11px; text-overflow: ellipsis; }
+.category-control svg {
+  position: absolute;
+  right: 11px;
+  top: calc(50% - 8px);
+  pointer-events: none;
+  color: #667892;
+}
+#edit .tag-editor { padding: 6px 9px; gap: 5px; }
+#edit-tags { color: inherit; font: 13px system-ui; }
+#edit-tags::placeholder { color: #79869b; }
+#edit :is(.modal-textarea, select, .tag-editor):focus-within {
+  outline: none;
+  border-color: #5d8aec;
+  box-shadow: 0 0 0 3px #3875e91a;
+}
+#edit .modal-footer {
+  padding: 14px 18px 16px;
+  border-color: #e8edf4;
+  gap: 10px;
+}
+#edit .modal-footer button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0;
+  border-radius: 9px;
+  font: 600 14px system-ui;
+}
+#edit .cancel { color: #40516c; background: #f0f3f8; }
+#edit .cancel:hover { background: #e5eaf3; }
+#edit .save { background: #305fce; }
+#edit .save:hover { background: #254eae; }
+#edit .save:disabled { opacity: .6; }
 
 /* Add 按钮样式 */
 #add-btn {
@@ -816,84 +911,34 @@ ul#prompt-list {
   background-color: #e8eaff;
 }
 
-#settings .modal-header,
-.permission-row {
+.tag-editor {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
 }
-
-#settings .modal-header {
-  padding: 10px 14px 10px 20px;
-  font-size: 16px;
+.tag-editor:focus-within {
+  border-color: #4a90e2;
+  box-shadow: 0 0 0 2px rgba(74, 144, 226, .15);
 }
-
-#settings .modal-body {
-  padding-top: 16px;
+.tag-editor input, .tag-editor input:focus {
+  flex: 1 1 52px;
+  min-width: 0;
+  padding: 2px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  font-size: 13px;
 }
-
-.permission-row {
-  font-size: 14px;
-  font-weight: 600;
-  color: #26384f;
-  min-height: 26px;
-}
-
-#site-access {
-  flex: none;
-  width: 38px;
-  height: 22px;
-  padding: 3px;
+.tag-editor button {
+  max-width: 92px;
+  padding: 3px 7px;
   border-radius: 12px;
-  background: #8593a6;
-}
-
-#site-access::before {
-  content: '';
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 3px #0002;
-}
-
-#site-access[aria-checked="true"] {
-  background: #357ac9;
-}
-
-#site-access[aria-checked="true"]::before {
-  transform: translateX(16px);
-}
-
-#settings [aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-#permission-state-text,
-#permission-help {
-  color: #576779;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-#permission-state-text.granted {
-  color: #186c56;
-}
-
-#permission-state-text.error {
-  color: #b33a29;
-}
-
-#permission-help {
-  margin: 12px 0 0;
-}
-
-#permission-retry {
-  padding: 5px 10px;
-  font-size: 13px;
-  color: #245e9e;
-  background: #eaf1fa;
+  background: hsl(var(--tag-hue) 65% 92%);
+  color: hsl(var(--tag-hue) 58% 25%);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }

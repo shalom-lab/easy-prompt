@@ -11,7 +11,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     channel: 'chromium',
     executablePath: process.env.CHROMIUM_PATH,
     headless: true,
-    args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
+    args: ['--headless=new', '--disable-extensions-except=' + dir, '--load-extension=' + dir],
     viewport: { width: 360, height: 600 }
   });
   t.after(() => browser.close());
@@ -38,29 +38,35 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.fill('#new-prompt', code);
     await page.click('#settings-btn');
     await page.waitForSelector('#site-access[aria-disabled="false"]');
+    assert.equal(await page.isVisible('#app'), false);
     assert.equal(await page.getAttribute('#site-access', 'aria-checked'), 'false');
+    assert.equal(await page.getAttribute('#sync-enabled', 'aria-checked'), 'false');
+    await page.click('#sync-enabled');
+    assert.equal(await page.inputValue('#sync-scope'), 'pinned');
     await page.keyboard.press('Escape');
+    await page.waitForFunction(value => document.querySelector('#new-prompt').value === value, code);
     await page.press('#new-prompt', 'Control+Enter');
     await count(3);
     assert.equal((await saved())[2].text, code);
   });
 
   await t.test('editing only a tag preserves CRLF, export round-trips and append skips duplicates', async () => {
-    const items = ['one', 'two', 'a\r\nb\r\n'].map(text => ({ text, remark: 'Work', pinned: false }));
+    const items = ['one', 'two', 'a\r\nb\r\n'].map(text => ({ text, tags: ['Work'], pinned: false }));
     await upload(items);
     await page.click('.import-replace-btn');
     await page.waitForSelector('#import', { state: 'hidden' });
     await page.getByText('one', { exact: true }).waitFor();
     await rows.last().hover();
     await rows.last().locator('.edit-btn').click();
-    items[2].remark = 'Code';
-    await page.fill('.modal-remark', items[2].remark);
+    items[2].tags = ['Code'];
+    await page.click('#edit .tag-editor button');
+    await page.fill('.modal-tags', items[2].tags[0]);
     await page.click('#edit .save');
     await page.waitForSelector('#edit', { state: 'hidden' });
     const download = page.waitForEvent('download');
     await page.click('#export-btn');
     const backup = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-    assert.deepEqual(backup, items);
+    assert.deepEqual(backup, items.map(item => ({ ...item, category: '' })));
     await upload(backup);
     await page.click('.import-append-btn');
     await page.getByText('All prompts already saved').waitFor();
@@ -83,7 +89,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual((await saved()).map(p => p.text), ['two', 'a\r\nb\r\n', 'one']);
   });
 
-  await t.test('search tools appear on hover and keyboard focus without moving the list', async () => {
+  await t.test('search stays full width on the left and reveals tools on the right or Tab', async () => {
     const bar = page.locator('.search-container');
     const search = page.locator('#search-input');
     const width = async locator => (await locator.boundingBox()).width;
@@ -93,27 +99,42 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
       assert.equal(await width(search), full);
     }
+    const bounds = await bar.boundingBox();
     await bar.hover();
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      assert.equal(await width(search), full);
+    }
+    await page.mouse.move(bounds.x + bounds.width - 8, bounds.y + 10);
     assert.ok(await width(search) < full);
     assert.equal((await rows.first().boundingBox()).y, top);
     await page.mouse.move(1, 1);
-    await search.focus();
+    await search.click();
+    await search.fill('one');
+    if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+      assert.equal(await width(search), full);
+      await page.mouse.move(bounds.x + bounds.width - 12, bounds.y + 10);
+      assert.ok(await width(search) < full);
+      await page.mouse.move(bounds.x + 15, bounds.y + 10);
+      assert.equal(await width(search), full);
+    }
+    await search.fill('');
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'pin-filter');
     assert.ok(await width(search) < full);
   });
 
   await t.test('multi-select deletes only visible matches after explicit confirmation', async () => {
-    await page.hover('.search-container');
+    const bounds = await page.locator('.search-container').boundingBox();
+    await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + 10);
     await page.click('#pin-filter');
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     assert.equal(await page.getAttribute('#pin-filter', 'value'), 'unpinned');
     await page.mouse.move(1, 1);
-    assert.equal(await page.locator('.filter').evaluate(el => getComputedStyle(el).opacity), '1');
+    await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + 10);
     await page.click('#select-mode');
     await page.mouse.move(1, 1);
-    assert.equal(await page.locator('#select-mode').evaluate(el => getComputedStyle(el).opacity), '1');
+    assert.equal(await page.isVisible('#selection-bar'), true);
     await page.getByText('Select all', { exact: true }).click();
     assert.equal(await page.locator('.row-check:checked').count(), 3);
     await page.getByText('Unselect all', { exact: true }).click();
@@ -137,7 +158,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.keyboard.press('Delete');
     await page.keyboard.press('Enter');
     await count(0);
-    assert.deepEqual((await saved()).map(item => item.remark), ['Code']);
+    assert.deepEqual((await saved()).map(item => item.tags[0]), ['Code']);
     await page.fill('#search-input', '');
     await count(1);
     await rows.first().click();
@@ -145,6 +166,117 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.keyboard.press('Enter');
     await count(0);
     assert.deepEqual(await saved(), []);
+  });
+
+  await t.test('popup syncs after leaving settings and forgets credentials when disabled', async () => {
+    await worker.evaluate(() => {
+      globalThis.writes = [];
+      let file;
+      globalThis.fetch = async (url, options) => {
+        if (!url.includes('/contents/')) return Response.json({ private: true });
+        if (options.method === 'PUT') {
+          const { content } = JSON.parse(options.body);
+          writes.push(content);
+          file = { type: 'file', encoding: 'base64', content, sha: String(writes.length) };
+          return Response.json({ content: file });
+        }
+        return file ? Response.json(file) : new Response(null, { status: 404 });
+      };
+    });
+    await page.click('#settings-btn');
+    await page.evaluate(() => { chrome.permissions.request = async () => true; });
+    await page.click('#sync-enabled');
+    await page.fill('#sync-repo', 'owner/vault');
+    await page.fill('#sync-token', 'mock');
+    await page.selectOption('#sync-scope', 'unpinned');
+    await page.click('button[type=submit]');
+    await page.getByText('0 synced', { exact: false }).waitFor();
+    await page.click('#settings-back');
+    await page.fill('#new-prompt', 'background test');
+    await page.click('#add-btn');
+    await page.click('#settings-btn');
+    await page.getByText('1 synced', { exact: false }).waitFor();
+    const uploads = await worker.evaluate(() => writes);
+    assert.deepEqual(uploads.map(s => JSON.parse(Buffer.from(s, 'base64').toString())), [
+      [], [{ text: 'background test', pinned: false, category: '', tags: [] }]
+    ]);
+    assert.equal(await page.inputValue('#sync-token'), '');
+    await page.click('#sync-pull');
+    await page.getByText('0 added locally', { exact: false }).waitFor();
+    await page.click('#sync-enabled');
+    await page.waitForSelector('#sync-enabled[aria-checked="false"]');
+    assert.deepEqual(await page.evaluate(() => chrome.storage.local.get('githubSync')), {});
+    await page.click('#settings-back');
+  });
+
+  await t.test('market JSON preserves searchable categories and tag chips', async () => {
+    await page.reload();
+    await count(1);
+    await upload([{prompt: 'example', category: 'Graphics', keywords: ['UI', 'Web design', 'Draft']}]);
+    await page.click('.import-append-btn');
+    await page.fill('#search-input', 'graphics');
+    await count(1);
+    assert.deepEqual(await page.locator('.prompt-tags > span').allTextContents(), ['UI', 'Web design', 'Draft']);
+    await page.fill('#search-input', 'draft');
+    await count(1);
+    assert.equal(await page.textContent('.prompt-text'), 'example');
+  });
+
+  await t.test('space creates unique chips, excess tags cannot be saved, and Backspace removes a chip', async () => {
+    await page.fill('#search-input', '');
+    await page.fill('#new-prompt', 'tag limit test');
+    await page.fill('#new-tags', 'one one　two three ');
+    const chips = page.locator('#composer-panel .tag-editor button');
+    assert.equal(await chips.count(), 3);
+    await page.fill('#new-tags', 'four');
+    await page.click('#add-btn');
+    assert.equal((await saved()).some(p => p.text === 'tag limit test'), false);
+    await page.fill('#new-tags', '');
+    await page.press('#new-tags', 'Backspace');
+    assert.equal(await chips.count(), 2);
+    await page.fill('#new-tags', 'last');
+    await page.click('#add-btn');
+    await page.waitForSelector('#composer-panel .tag-editor button', { state: 'hidden' });
+    assert.deepEqual((await saved()).at(-1).tags, ['one', 'two', 'last']);
+  });
+
+  await t.test('categories use one line per option and preserve imported categories and tags', async () => {
+    await page.click('#settings-btn');
+    const field = page.locator('#category-options');
+    assert.equal(await field.inputValue(), '未分类');
+    await field.fill(' 工作 \n写作\n工作\n\n');
+    await page.click('#settings-back');
+    await page.reload();
+    await page.fill('#search-input', 'tag limit test');
+    await count(1);
+    const editRow = async () => {
+      await rows.first().hover();
+      await rows.first().locator('.edit-btn').click();
+      await page.waitForSelector('#edit[open]');
+    };
+    await editRow();
+    assert.deepEqual(await page.locator('#edit-category option').allTextContents(), ['未分类', '工作', '写作']);
+    assert.equal(await page.inputValue('#edit-category'), '');
+    await page.selectOption('#edit-category', '工作');
+    await page.click('#edit .save');
+    await page.waitForSelector('#edit', { state: 'hidden' });
+    const item = (await saved()).at(-1);
+    assert.equal(item.category, '工作');
+    assert.deepEqual(item.tags, ['one', 'two', 'last']);
+    assert.equal(item.pinned, false);
+    await page.fill('#search-input', 'graphics');
+    await count(1);
+    await editRow();
+    assert.equal(await page.inputValue('#edit-category'), 'Graphics');
+    await page.keyboard.press('Escape');
+    await page.click('#settings-btn');
+    await field.fill('');
+    assert.match(await field.getAttribute('placeholder'), /每行一个分类/);
+    await page.click('#settings-back');
+    await page.fill('#search-input', 'tag limit test');
+    await editRow();
+    assert.equal(await page.inputValue('#edit-category'), '工作');
+    await page.keyboard.press('Escape');
   });
 
   await t.test('selection replacement, safe fields and one input event per edit', async () => {

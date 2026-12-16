@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Easy Prompt</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="settings.css">
 </head>
 
 <body>
@@ -22,7 +23,7 @@
               <path d="M4 11v10h16V11M9 21v-6h6v6M2 9l2.5-6h15L22 9a3.33 3.33 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.33 3.33 0 0 1 2 9ZM8.67 9l.83-6m5 0 .83 6"/>
             </svg>
           </a>
-          <button id="settings-btn" class="btn-secondary" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings">
+          <button id="settings-btn" aria-controls="settings" class="btn-secondary" title="Settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M10 2h4l.6 2.5 1.9.8 2.2-1.4 2.8 2.8-1.4 2.2.8 1.9 2.1.5v3.4l-2.1.5-.8 1.9 1.4 2.2-2.8 2.8-2.2-1.4-1.9.8L14 24h-4l-.6-2.5-1.9-.8-2.2 1.4-2.8-2.8 1.4-2.2-.8-1.9-2.1-.5v-3.4l2.1-.5.8-1.9-1.4-2.2 2.8-2.8 2.2 1.4 1.9-.8Z" transform="translate(1.2 .3) scale(.9)"/>
               <circle cx="12" cy="12" r="3.5"/>
@@ -57,12 +58,12 @@
     <div class="home-container">
       <section id="composer-panel">
         <textarea id="new-prompt" aria-label="New prompt" placeholder="Enter your prompt here... (Ctrl+V to paste, Ctrl+Enter to save)"></textarea>
-        <input type="text" id="new-remark" aria-label="Remark" class="remark-input" placeholder="Remark (optional)" maxlength="100">
+        <div class="tag-editor"><input type="text" id="new-tags" aria-label="Tags" class="tags-input" autocomplete="off" placeholder="Tags · Space to add · max 3"></div>
         <button id="add-btn">Add</button>
       </section>
 
       <div class="search-container">
-        <input type="search" id="search-input" aria-label="Search text or remark" class="search-input" placeholder="Search text or remark..." autocomplete="off">
+        <input type="search" id="search-input" aria-label="Search text, category or tags" class="search-input" placeholder="Search text, category or tags..." autocomplete="off">
         <div class="filter">
           <button id="pin-filter" value="all" aria-haspopup="menu" aria-controls="filter-menu" aria-expanded="false" title="Filter by pin">
             <span>All</span>
@@ -95,13 +96,64 @@
       <ul id="prompt-list"></ul>
     </div>
   </div>
+  <main id="settings" hidden>
+    <header>
+      <button id="settings-back" class="btn-secondary" aria-label="Back to prompts">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+      </button>
+      <h1>Settings</h1>
+    </header>
+    <section>
+      <div class="setting-row">
+        <label for="site-access">Access to all sites</label>
+        <button id="site-access" role="switch" aria-checked="false" aria-disabled="true" aria-describedby="permission-help"></button>
+        <button id="permission-retry" hidden>Retry</button>
+      </div>
+      <small id="permission-help">Enable if right-click insertion fails.</small>
+      <div id="permission-state-text" role="status"></div>
+    </section>
+    <form id="sync-form" autocomplete="off">
+      <div class="setting-row">
+        <label for="sync-enabled">GitHub sync</label>
+        <button type="button" role="switch" id="sync-enabled" aria-checked="false" disabled aria-controls="sync-fields"></button>
+      </div>
+      <fieldset id="sync-fields" hidden disabled>
+        <input aria-label="Private repository" id="sync-repo" placeholder="Private repo · owner/name or URL" required spellcheck="false">
+        <input aria-label="GitHub token" id="sync-token" type="password" autocomplete="new-password" required>
+        <small>Token stored locally · Contents read &amp; write</small>
+        <label class="setting-row">Upload scope
+          <select id="sync-scope">
+            <option value="pinned">Pinned</option>
+            <option value="unpinned">Unpinned</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+        <small>Adds missing prompts only. Pull includes all remote prompts.</small>
+        <div class="setting-row">
+          <button type="submit">Save &amp; sync</button>
+          <button type="button" id="sync-pull" hidden>Pull to local</button>
+        </div>
+      </fieldset>
+      <div class="sync-info">
+        <div id="sync-status" role="status"></div>
+        <a href="https://github.com/shalom-lab/easy-prompt/blob/master/README.md#github-sync"
+          target="_blank" rel="noopener noreferrer" title="Easy Prompt · GitHub sync setup">Sync guide ↗</a>
+      </div>
+    </form>
+    <section>
+      <label class="setting-row" for="category-options">Categories</label>
+      <small id="category-help">One category per line · Saved automatically</small>
+      <textarea id="category-options" rows="4" disabled aria-describedby="category-help"
+        placeholder="每行一个分类，例如：&#10;未分类&#10;工作&#10;写作&#10;编程"></textarea>
+    </section>
+  </main>
   <template id="prompt-template">
     <li class="prompt-item" tabindex="-1">
       <input class="row-check" type="checkbox">
       <span class="drag-handle" aria-hidden="true">⋮⋮</span>
       <div class="prompt-content">
         <span class="prompt-text"></span>
-        <span class="prompt-remark"></span>
+        <span class="prompt-tags"></span>
       </div>
       <div class="prompt-actions">
         <button class="pin-btn icon-btn" aria-label="Pin for insertion">📌</button>
@@ -126,34 +178,24 @@
     </li>
   </template>
 
-  <dialog id="settings" class="modal-content" aria-labelledby="settings-title">
-    <div class="modal-header">
-      <span id="settings-title">Settings</span>
-      <button class="cancel btn-secondary" title="Back to prompts" aria-label="Back to prompts" autofocus>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <div class="modal-body">
-      <div class="permission-row">
-        <span id="permission-label">Access to all sites</span>
-        <button id="site-access" role="switch" aria-checked="false" aria-disabled="true"
-          aria-labelledby="permission-label" aria-describedby="permission-help"></button>
-        <button id="permission-retry" hidden>Retry</button>
-      </div>
-      <div id="permission-state-text" role="status"></div>
-      <p id="permission-help">Enable only if right-click insertion fails. Saving and copying prompts work without this access.</p>
-    </div>
-  </dialog>
-
   <dialog id="edit" class="modal-content" aria-labelledby="edit-title">
-    <div class="modal-header" id="edit-title">Edit Prompt</div>
+    <div class="modal-header" id="edit-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1L21 6.5a1.5 1.5 0 0 0 0-2l-1.5-1.5a1.5 1.5 0 0 0-2 0L5 15.5 4 20Z"/></svg>
+      Edit prompt
+    </div>
     <div class="modal-body">
       <textarea class="modal-textarea" aria-label="Prompt" autofocus></textarea>
-      <input class="modal-remark" aria-label="Remark" placeholder="Remark (optional)" maxlength="100">
+      <label for="edit-category">Category</label>
+      <div class="category-control">
+        <select id="edit-category"></select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <label for="edit-tags">Tags <span id="tag-count" aria-live="polite">0 / 3</span></label>
+      <div class="tag-editor"><input id="edit-tags" type="text" class="modal-tags" autocomplete="off" placeholder="Press Space to add a tag"></div>
     </div>
     <div class="modal-footer">
       <button class="cancel">Cancel</button>
-      <button class="save">Save</button>
+      <button class="save" title="Ctrl + Enter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Save</button>
     </div>
   </dialog>
   <dialog id="delete" class="modal-content confirm-modal" aria-labelledby="delete-title">
@@ -177,6 +219,7 @@
     </div>
   </dialog>
   <script src="popup.js"></script>
+  <script src="settings.js"></script>
 </body>
 
 </html>

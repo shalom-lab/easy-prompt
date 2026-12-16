@@ -53,11 +53,11 @@ test('legacy entries retain pin state and get distinct stable IDs', async () => 
   assert.deepEqual(await list(), items);
 });
 
-test('append preserves existing duplicates, remarks and pin states', async () => {
+test('append preserves existing duplicates and distinguishes pin states', async () => {
   const { run, list } = extension(['a', 'a']);
-  await run({ type: 'append', items: ['a', 'b', 'b', { text: 'a', remark: 'x' }, { text: 'a', pinned: false }] });
-  assert.deepEqual(Array.from(await list(), p => [p.text, p.remark, p.pinned]), [
-    ['a', '', true], ['a', '', true], ['b', '', true], ['a', 'x', true], ['a', '', false]
+  await run({ type: 'append', items: ['a', 'b', 'b', { text: 'a', tags: ['x'] }, { text: 'a', pinned: false }] });
+  assert.deepEqual(Array.from(await list(), p => [p.text, p.pinned]), [
+    ['a', true], ['a', true], ['b', true], ['a', false]
   ]);
 });
 
@@ -142,10 +142,10 @@ test('a duplicate-only append reports zero without writing to storage', async ()
   assert.equal(writes, 1);
 });
 
-test('repeated remarks and truncated menus are distinguishable and insert the right text', async () => {
+test('repeated tags and truncated menus are distinguishable and insert the right text', async () => {
   const prefix = '📝'.repeat(32);
-  const entries = [{ text: 'one', remark: 'work' }, { text: 'two', remark: 'work' },
-    prefix + 'A', prefix + 'B', { text: 'unique', remark: 'my label' }];
+  const entries = [{ text: 'one', tags: ['work'] }, { text: 'two', tags: ['work'] },
+    prefix + 'A', prefix + 'B', { text: 'unique', tags: ['my', 'label'] }];
   const { list, context, menus, click, calls } = extension(entries);
   await context.scheduleMenus();
   const items = await list();
@@ -200,4 +200,195 @@ test('a stale selection or failed batch write never partially deletes prompts', 
   chrome.storage.local.set = async () => { throw new Error('quota'); };
   await assert.rejects(run({ type: 'delete', ids: [a.id, c.id] }), /quota/);
   assert.deepEqual(await list(), before);
+});
+
+function syncFixture() {
+  const env = extension([
+    { text: '中文 ✨', tags: ['A'], pinned: true },
+    { text: 'draft', pinned: false }
+  ]);
+  const requests = [];
+  const uploads = [];
+  let remote;
+  const config = { enabled: true, token: 'mock', repo: 'https://github.com/User/Vault.git', scope: 'pinned' };
+  Object.assign(env.context, {
+    TextEncoder, TextDecoder, atob, btoa, AbortSignal, setTimeout,
+    async fetch(url, options) {
+      assert.equal(options.headers.Authorization, 'Bearer mock');
+      const base = 'https://api.github.com/repos/user/vault';
+      requests.push(url);
+      if (url === base) return Response.json({ private: true });
+      assert.equal(url, base + '/contents/easy-prompts-data/prompts.json');
+      if (!options.method) return remote ? Response.json(remote) : new Response(null, { status: 404 });
+      const { content, sha } = JSON.parse(options.body);
+      assert.equal(sha, remote?.sha);
+      uploads.push(JSON.parse(Buffer.from(content, 'base64').toString()));
+      remote = { type: 'file', encoding: 'base64', content, sha: String(uploads.length) };
+      return Response.json({ content: remote });
+    }
+  });
+  env.chrome.storage.local.remove = keys => keys.forEach(key => delete env.state[key]);
+  return { ...env, config, requests, uploads, sync: env.context.queueSync };
+}
+
+test('sync is opt-in, filters snapshots and skips unchanged commits', async () => {
+  const { config, sync, uploads, requests, state } = syncFixture();
+  await sync();
+  assert.equal(requests.length, 0);
+  await sync(config);
+  await sync();
+  assert.deepEqual(uploads, [[{ text: '中文 ✨', pinned: true, category: '', tags: ['A'] }]]);
+  await sync({ ...config, scope: 'unpinned', token: '' });
+  assert.deepEqual(uploads[1], [...uploads[0], { text: 'draft', pinned: false, category: '', tags: [] }]);
+  await sync({ ...config, scope: 'all' });
+  assert.equal(uploads.length, 2);
+  await sync({ enabled: false });
+  assert.equal(state.githubSync, undefined);
+  const count = requests.length;
+  await sync();
+  assert.equal(requests.length, count);
+});
+
+test('sync rejects arbitrary hosts, public repos and malformed remote data', async () => {
+  const { config, context, sync, requests, uploads, state } = syncFixture();
+  await assert.rejects(sync({ ...config, repo: 'https://example.com/u/r' }), /repository/);
+  assert.equal(requests.length, 0);
+  const fetch = context.fetch;
+  context.fetch = () => Response.json({ private: false });
+  await assert.rejects(sync(config), /private/);
+  context.fetch = fetch;
+  await sync(config);
+  context.fetch = async (url, options) => url.includes('/contents/')
+    ? Response.json({ type: 'file', sha: 'other', encoding: 'base64', content: 'e30=' })
+    : fetch(url, options);
+  await assert.rejects(sync({ ...config, scope: 'all' }), /Invalid/);
+  assert.equal(uploads.length, 1);
+});
+
+test('local writes finish during a slow upload and the next snapshot catches up', async () => {
+  const { config, context, sync, run, uploads } = syncFixture();
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const fetch = context.fetch;
+  context.fetch = async (url, options) => {
+    if (options.method === 'PUT') {
+      started.resolve();
+      await release.promise;
+    }
+    return fetch(url, options);
+  };
+  const first = sync({ ...config, scope: 'all' });
+  await started.promise;
+  await run({ type: 'add', item: { text: 'later' } });
+  const next = sync();
+  release.resolve();
+  await Promise.all([first, next]);
+  assert.deepEqual(uploads.map(a => a.length), [2, 3]);
+  assert.equal(uploads[1][2].text, 'later');
+});
+
+test('pull preserves local entries and repeated pulls do not duplicate remote entries', async () => {
+  const { sync, config, state, uploads } = syncFixture();
+  await sync(config);
+  state.prompts = [state.prompts[1]];
+  const localId = state.prompts[0].id;
+  const pull = { pull: true, repo: 'user/vault' };
+  assert.equal((await sync(pull)).added, 1);
+  assert.equal((await sync(pull)).added, 0);
+  assert.equal(state.prompts[0].id, localId);
+  assert.equal(state.prompts[1].text, '中文 ✨');
+  assert.equal(uploads.length, 1);
+});
+
+test('a concurrent writer triggers a fresh merge using the latest remote SHA', async () => {
+  const { sync, config, context } = syncFixture();
+  const fetch = context.fetch;
+  let attempts = 0;
+  const extra = { text: 'from another device', pinned: false, category: '', tags: [] };
+  context.fetch = async (url, options) => {
+    if (!url.includes('/contents/')) return fetch(url, options);
+    if (options.method !== 'PUT') {
+      if (!attempts) return new Response(null, { status: 404 });
+      return Response.json({ type: 'file', encoding: 'base64', sha: 'new',
+        content: Buffer.from(JSON.stringify([extra])).toString('base64') });
+    }
+    if (!attempts++) return new Response(null, { status: 409 });
+    const body = JSON.parse(options.body);
+    assert.equal(body.sha, 'new');
+    const merged = JSON.parse(Buffer.from(body.content, 'base64').toString());
+    assert.deepEqual(merged, [extra, { text: '中文 ✨', pinned: true, category: '', tags: ['A'] }]);
+    return Response.json({});
+  };
+  await sync(config);
+  assert.equal(attempts, 2);
+});
+
+test('empty local lists never clear the remote file, and pulls restore only missing records', async () => {
+  const { config, sync, uploads, state } = syncFixture();
+  await sync({ ...config, scope: 'all' });
+  state.prompts = [];
+  await sync();
+  assert.equal(uploads.length, 1);
+  const pull = { pull: true, repo: 'user/vault' };
+  assert.equal((await sync(pull)).added, 2);
+  assert.equal((await sync(pull)).added, 0);
+  assert.deepEqual(state.prompts.map(({ id, ...item }) => item), uploads[0]);
+  await sync();
+  assert.equal(uploads.length, 1);
+});
+
+test('an empty remote file cannot clear local prompts on pull', async () => {
+  const { config, sync, state, uploads } = syncFixture();
+  state.prompts = [];
+  await sync(config);
+  state.prompts = [{ id: 'kept', text: 'local copy', pinned: false }];
+  assert.equal((await sync({ pull: true, repo: 'user/vault' })).added, 0);
+  assert.equal(state.prompts[0].id, 'kept');
+  assert.deepEqual(uploads, [[]]);
+});
+
+test('tags are deduplicated and market imports retain multiword tags', async () => {
+  const { list, run } = extension([
+    { text: 'legacy', tags: [' 文档', '工作 ', '文档'], pinned: false },
+    { text: 'cleared', pinned: true, tags: [] }
+  ]);
+  await run({ type: 'append', items: [{ prompt: 'market', category: 'Design', keywords: ['UI', 'Web design'] }] });
+  const items = await list();
+  assert.deepEqual(Array.from(items[0].tags), ['文档', '工作']);
+  assert.equal(items[1].tags.length, 0);
+  assert.deepEqual(Array.from(items[2].tags), ['UI', 'Web design']);
+  assert.equal(items[2].category, 'Design');
+  await run({ type: 'edit', id: items[0].id, item: {text: 'legacy', tags: ['new', 'tags']} });
+  assert.deepEqual(Array.from((await list())[0].tags), ['new', 'tags']);
+});
+
+test('pull refreshes metadata without duplicating or overwriting remote changes on upload', async () => {
+  const { config, sync, context, list, run, uploads } = syncFixture();
+  await sync(config);
+  const old = (await list())[0];
+  const updated = { ...uploads[0][0], category: 'Work', tags: ['meeting', 'review'] };
+  const fetch = context.fetch;
+  context.fetch = async (url, options) => {
+    if (!url.includes('/contents/')) return fetch(url, options);
+    assert.notEqual(options.method, 'PUT');
+    return Response.json({ type: 'file', encoding: 'base64', sha: 'edited',
+      content: Buffer.from(JSON.stringify([updated])).toString('base64') });
+  };
+  await sync();
+  const pull = { pull: true, repo: 'user/vault' };
+  const result = await sync(pull);
+  assert.equal(result.added, 0);
+  assert.equal(result.updated, 1);
+  assert.equal((await sync(pull)).updated, 0);
+  await sync();
+  const items = await list();
+  assert.equal(items.length, 2);
+  assert.equal(items[0].id, old.id);
+  assert.equal(items[0].category, 'Work');
+  assert.deepEqual(Array.from(items[0].tags), ['meeting', 'review']);
+  await run({ type: 'pin', id: old.id });
+  const first = (await list())[0];
+  await run({ type: 'edit', id: first.id, item: {text: 'revised'} });
+  assert.deepEqual(Array.from((await list())[0].tags), ['meeting', 'review']);
+  assert.equal((await list())[0].category, 'Work');
 });
