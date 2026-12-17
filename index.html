@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Easy Prompt · 随手保存，右键复用</title>
+<meta name="description" content="Easy Prompt 是开源的浏览器提示词管理工具。保存选中文字，在网页输入框右键插入，按标签查找，按需同步到 GitHub 私有仓库。">
+<meta property="og:image" content="https://shalom-lab.github.io/easy-prompt/assets/cover.png">
+<meta property="og:title" content="Easy Prompt · Save once, reuse across tabs">
+<meta name="theme-color" content="#faf9f6">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><a class="brand" href="./"><img src="assets/icon.png" width="34" height="34" alt="">Easy Prompt</a>
+<nav><a href="#guide" data-en="How it works">使用方法</a><a href="https://shalom-lab.github.io/awesome-prompt/">Prompt Hub ↗</a><a href="https://github.com/shalom-lab/easy-prompt">GitHub ↗</a><button id="lang" type="button">EN</button></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<div class="kicker"><i></i><span data-en="Open source  /  Chrome + Firefox">开源浏览器扩展　/　Chrome + Firefox</span></div>
+<h1><span data-en="Save a prompt.">好用的提示词，</span><br><em data-en="Use it again.">右键就能用。</em></h1>
+<p data-en="Save text as you browse. Pin your go-to prompts, then insert them into a text field with a right-click.">看到好用的提示词，选中就能保存。把常用的钉住，在网页输入框里右键插入，省去来回翻找。</p>
+<div class="cta"><a class="primary" href="https://chromewebstore.google.com/detail/bnmkcmfcfogkjphiokihhgidegkplpak"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="white"/><path fill="#ed5145" d="M3.4 7a10 10 0 0 1 17.2 0H12l-4.3 7.5Z"/><path fill="#28a465" d="M3.4 7a10 10 0 0 0 8.5 15l4.4-7.5H7.7Z"/><path fill="#fabd05" d="M12 7h8.6A10 10 0 0 1 12 22l4.3-7.5Z"/><circle cx="12" cy="12" r="4.6" fill="#4285f4" stroke="white" stroke-width="1.3"/></svg><span data-en="Add to Chrome">添加至 Chrome</span></a>
+<a class="secondary" href="https://github.com/shalom-lab/easy-prompt/releases/latest" data-en="Download ZIP ↓">下载扩展包 ↓</a></div>
+<small data-en="Free · Local by default · No sign-in required">免费使用　·　默认保存在本机　·　无需登录</small>
+</div>
+<div class="stage">
+<div class="aura"></div>
+<div class="browser">
+<div class="bar"><b></b><b></b><b></b><span>Easy Prompt</span><img src="assets/icon.png" alt="" width="18" height="18"></div>
+<div class="screen"><img src="assets/library.png" alt="Easy Prompt" width="720" height="1200"></div></div>
+<div class="ticket"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z" fill="#ffce4a" stroke="#a46616" stroke-linejoin="round"/></svg><span data-en="Favorites">我的收藏</span></div>
+<div class="insert"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 5v10H4m6-6-6 6 6 6"/></svg>Insert Prompt <span>›</span></div>
+<svg class="cursor" viewBox="0 0 36 40" aria-hidden="true"><path d="M3 3 31 22 18 24 10 35Z" fill="#24203e" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>
+</div>
+</section>
+<section id="guide">
+<div class="guideintro"><div class="kicker"><i></i><span data-en="Product tour">功能导览</span></div>
+<h2 data-en="Inside Easy Prompt">从保存到复用</h2>
+<div id="steps"></div></div>
+<figure><img id="preview" src="assets/save.png" alt="Easy Prompt"><div id="marker"></div></figure>
+</section>
+<section class="hub">
+<div><div class="kicker">PROMPT HUB</div><h2 data-en="Your library, on the web">把提示词库带到网页上</h2>
+<p data-en="Explore community prompts without signing in. For a personal library, connect a private GitHub repository. You can also host your own copy of the site.">免登录浏览精选提示词。想跨设备管理自己的收藏？连接 GitHub 私有数据仓库，或部署你自己的 Awesome Prompt 站点。</p></div>
+<div class="links"><a href="https://shalom-lab.github.io/awesome-prompt/" data-en="Explore prompts ↗">浏览精选提示词 ↗</a><a id="docs" href="https://github.com/shalom-lab/easy-prompt/blob/master/README_CN.md#github-sync" data-en="Set up private sync ↗">配置私有同步 ↗</a><a href="https://github.com/shalom-lab/awesome-prompt/fork" data-en="Fork your own site ↗">Fork 自建站点 ↗</a></div>
+</section>
+</main>
+<footer><span>Easy Prompt · MIT</span><a href="https://github.com/shalom-lab/easy-prompt/issues" data-en="Feedback ↗">反馈建议 ↗</a></footer>
+</body></html>
