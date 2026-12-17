@@ -10,14 +10,22 @@ const picker = $('lang')
 const preference = 'easy-prompt.site.language'
 const supported = code => Object.hasOwn(messages, code)
 
+function saveLanguage(code) {
+  try { localStorage.setItem(preference, code) } catch { /* Storage is optional. */ }
+}
+
 function preferredLanguage() {
-  const requested = new URLSearchParams(location.search).get('lang')
-  if (supported(requested)) return requested
   try {
     const saved = localStorage.getItem(preference)
     if (supported(saved)) return saved
   } catch { /* Storage is optional. */ }
-  for (const locale of navigator.languages || [navigator.language]) {
+  const code = browserLanguage()
+  saveLanguage(code)
+  return code
+}
+
+function browserLanguage() {
+  for (const locale of navigator.languages?.length ? navigator.languages : [navigator.language]) {
     const [lang, ...parts] = locale.toLowerCase().split('-')
     if (lang === 'zh') {
       const traditional = !parts.includes('hans') && parts.some(part => ['hant','tw','hk','mo'].includes(part))
@@ -80,9 +88,11 @@ for (const [code, t] of Object.entries(messages)) {
   option.lang = code
   picker.add(option)
 }
-picker.value = preferredLanguage()
+const preferred = preferredLanguage()
+const requested = new URLSearchParams(location.search).get('lang')
+picker.value = supported(requested) ? requested : preferred
 picker.onchange = () => {
-  try { localStorage.setItem(preference, picker.value) } catch { /* Session only. */ }
+  saveLanguage(picker.value)
   const url = new URL(location.href)
   if (url.protocol.startsWith('http') && url.searchParams.has('lang')) {
     url.searchParams.set('lang', picker.value)
