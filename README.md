@@ -24,7 +24,7 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 Browse [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection and choose **Import → Confirm** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
 
-The toolbar shortcut opens [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) by default. In **Settings → Featured Prompts URL**, enter a trusted HTTPS address, such as your own GitHub Pages fork. Press Enter or leave the field to save locally. **Reset** restores the default. Changing the link does not change GitHub sync or send your token to the site.
+The **Prompt Hub** toolbar shortcut opens [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) by default. In **Settings → Prompt Hub URL**, enter a trusted HTTPS address, such as your own GitHub Pages fork. Press Enter or leave the field to save locally. **Reset** restores the default. Changing the link does not change GitHub sync or send your token to the site.
 
 ### Categories and tags
 

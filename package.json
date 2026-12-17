@@ -1,6 +1,6 @@
 {
   "name": "easy-prompt",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Browser extension to save and reuse prompts for AI platforms",
   "scripts": {
     "test": "node --check popup.js && node --test",

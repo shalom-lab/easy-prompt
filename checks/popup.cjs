@@ -33,9 +33,11 @@ test('Chromium extension', { timeout: 60000 }, async t => {
   };
   await count(2);
 
-  await t.test('Featured Prompts URL is local, validated, persistent and resettable', async () => {
+  await t.test('Prompt Hub URL is local, validated, persistent and resettable', async () => {
     const link = page.locator('.btn-market');
     const field = page.locator('#market-url');
+    assert.equal(await link.getAttribute('title'), 'Prompt Hub');
+    assert.equal(await link.getAttribute('aria-label'), 'Prompt Hub');
     const original = 'https://shalom-lab.github.io/awesome-prompt/';
     const custom = 'https://demo.github.io/awesome-prompt/#prompts=1234567890abcdef';
     assert.equal(await link.getAttribute('href'), original);
