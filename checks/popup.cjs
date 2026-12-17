@@ -33,6 +33,46 @@ test('Chromium extension', { timeout: 60000 }, async t => {
   };
   await count(2);
 
+  await t.test('Featured Prompts URL is local, validated, persistent and resettable', async () => {
+    const link = page.locator('.btn-market');
+    const field = page.locator('#market-url');
+    const original = 'https://shalom-lab.github.io/awesome-prompt/';
+    const custom = 'https://demo.github.io/awesome-prompt/#prompts=1234567890abcdef';
+    assert.equal(await link.getAttribute('href'), original);
+    await page.click('#settings-btn');
+    assert.equal(await field.inputValue(), original);
+    await field.fill(custom);
+    await field.press('Enter');
+    assert.equal(await link.getAttribute('href'), custom);
+    await page.reload();
+    assert.equal(await link.getAttribute('href'), custom);
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+    await browser.route('https://demo.github.io/**', route => route.fulfill({ body: 'Demo' }), { times: 1 });
+    const opened = browser.waitForEvent('page', { timeout: 6000 });
+    await link.click();
+    const target = await opened;
+    await target.waitForURL(custom, { timeout: 6000 });
+    assert.ok(await target.evaluate(() => !document.referrer && !window.opener));
+    await target.close();
+    await page.click('#settings-btn');
+    for (const value of ['', 'not a URL', 'javascript:void(0)', 'https://user:pass@example.org/', 'http://example.org']) {
+      await field.fill(value);
+      await field.press('Enter');
+      await page.waitForSelector('#market-status.error:visible');
+      assert.equal(await link.getAttribute('href'), custom);
+    }
+    await field.fill('https://example.org/prompts');
+    await page.click('#settings-back');
+    assert.equal(await link.getAttribute('href'), 'https://example.org/prompts');
+    await page.click('#settings-btn');
+    await page.click('#market-reset');
+    assert.equal(await field.inputValue(), original);
+    await page.reload();
+    assert.equal(await link.getAttribute('href'), original);
+    assert.deepEqual(await page.evaluate(() => chrome.storage.local.get('githubSync')), {});
+    await count(2);
+  });
+
   await t.test('add preserves whitespace and settings preserve the draft', async () => {
     const code = '    line 1\n    line 2\n';
     await page.fill('#new-prompt', code);

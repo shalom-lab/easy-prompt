@@ -13,10 +13,10 @@
 .setting-row { justify-content: space-between; font-weight: 600; }
 #settings small, #settings [role=status] { display: block; margin-top: 4px; font-size: 12px; color: #55677e; overflow-wrap: anywhere; }
 #settings [role=status].error { color: #ac3626; }
-#permission-state-text:not(.error) { display: none !important; }
+#market-status[hidden], #permission-state-text:not(.error) { display: none !important; }
 #sync-fields { margin: 0; padding: 0; border: none; min-width: 0; }
-#sync-fields input, #sync-scope { border: 1px solid #c8d3df; border-radius: 5px; padding: 6px 8px; font-size: 13px; background: white; }
-#sync-fields input, #sync-fields button { width: 100%; box-sizing: border-box; margin-top: 8px; }
+#market-url, #sync-fields input, #sync-scope { border: 1px solid #c8d3df; border-radius: 5px; padding: 6px 8px; font-size: 13px; background: white; }
+#market-url, #sync-fields input, #sync-fields button { width: 100%; box-sizing: border-box; margin-top: 8px; }
 #sync-fields .setting-row { margin-top: 8px; font-size: 13px; }
 #sync-fields button { background: #357ac9; font-size: 13px; padding: 8px; }
 #sync-fields button:hover { background: #2864b4; }
@@ -45,3 +45,7 @@
 #sync-fields #sync-repo { padding-right: 34px; }
 #repo-link { position: absolute; bottom: 1px; right: 2px; width: 28px; height: 27px; display: grid; place-items: center; color: #536984; border-radius: 4px; }
 #repo-link:is(:hover, :focus-visible) { color: #245e9e; background: #eaf1fa; }
+
+#market-reset { padding: 2px 4px; font-size: 12px; color: #2864b4; background: transparent; }
+#market-reset:is(:hover, :focus-visible) { background: #eaf1fa; }
+#market-url[aria-invalid=true] { border-color: #ac3626; }

@@ -24,6 +24,8 @@
 
 [精选提示词](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，导出 JSON，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Confirm**。
 
+工具栏默认打开[精选提示词](https://shalom-lab.github.io/awesome-prompt/)。在插件 **Settings → Featured Prompts URL** 填写可信的 HTTPS 地址，例如自己 Fork 后部署的 GitHub Pages 网址。按回车或移开焦点自动保存到本机，点 **Reset** 恢复默认地址。更改链接不影响 GitHub 同步，插件不会将 Token 传给目标网站。
+
 ### 分类和标签
 
 在 **Settings → Categories** 中每行填写一个分类，自动保存到本机，忽略空行和重复项。默认选项为「未分类」。双击提示词，在 **Category** 下拉框选择分类后保存。移除分类选项不会修改已有提示词。
@@ -49,7 +51,7 @@
 1. 在 GitHub 新建一个**私有仓库**，名称自定，建议勾选创建 README。不要把凭据写进仓库。
 2. [创建细粒度 Token](https://github.com/settings/personal-access-tokens/new)，只授权该数据仓库。插件需要 **Contents → Read and write**，建议给网页单独创建 **Contents → Read-only** 的 Token。
 3. 打开插件 **Settings → GitHub sync**，输入 `owner/repo` 或 GitHub 仓库链接和插件 Token。选择 **Pinned**（默认，仅钉住）、**Unpinned**（仅未钉住）或 **All**（全部），点击 **Save & sync**，允许访问 GitHub API。
-4. 在 [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/) 进入 **我的提示词**，填写相同仓库和只读 Token。点击刷新读取最新内容。需要恢复时，取消简单模式并导出选中项，再用插件导入，保留分类、标签和钉住状态。
+4. 在 [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/) 进入 **我的提示词**，填写相同仓库和只读 Token。点击刷新读取最新内容。需要恢复时，导出选中项，再用插件导入，保留分类、标签和钉住状态。
 
 仓库地址格式正确后，点击右侧 GitHub 图标即可在新标签页打开仓库。可以先填仓库，再离开弹窗去复制 Token。未提交的仓库、Token 和上传范围暂存在扩展会话中，保存成功、关闭同步或重启浏览器后清除草稿。后台同步只使用已保存的配置。同一仓库的 Token 留空会沿用已保存的值。
 

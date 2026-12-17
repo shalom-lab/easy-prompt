@@ -24,6 +24,8 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 Browse [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection and choose **Import → Confirm** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
 
+The toolbar shortcut opens [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) by default. In **Settings → Featured Prompts URL**, enter a trusted HTTPS address, such as your own GitHub Pages fork. Press Enter or leave the field to save locally. **Reset** restores the default. Changing the link does not change GitHub sync or send your token to the site.
+
 ### Categories and tags
 
 In **Settings → Categories**, enter one category per line. The list saves locally, skips blank lines and duplicates, and always includes 未分类 (Uncategorized). Double-click a prompt and choose a **Category** before saving. Removing an option leaves existing prompts unchanged.
@@ -49,7 +51,7 @@ The private file and full extension backups use this record format.
 1. Create a **private GitHub repository** with any name. Initialize it with a README. Keep tokens out of the repository.
 2. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to that repository. Grant **Contents → Read and write** for the extension. Use a separate **Contents → Read-only** token for the website.
 3. In **Settings → GitHub sync**, enter `owner/repo` or a GitHub repository URL and the extension token. Choose **Pinned** (default), **Unpinned** or **All**. Click **Save & sync** and allow GitHub API access.
-4. Open **My prompts** on [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/), enter the same repository and the read-only token. Refresh to load changes. To restore a selection with categories, tags and pin states, turn off simple mode, export and import the file into the extension.
+4. Open **My prompts** on [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/), enter the same repository and the read-only token. Refresh to load changes. To restore a selection with categories, tags and pin states, export and import the file into the extension.
 
 The GitHub icon opens the repository in a new tab when the address is valid. You can leave the popup to copy your token. The extension keeps the unfinished repository, token and upload scope in session storage until you save successfully, turn off sync or restart the browser. Background sync uses only saved settings. A blank token keeps the saved token for the same repository.
 

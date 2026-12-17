@@ -189,6 +189,57 @@ $('#settings-back').onclick = () => {
   $('#settings-btn').focus();
 };
 
+const marketLink = $('.btn-market');
+const defaultMarket = marketLink.href;
+const marketUrl = $('#market-url');
+const marketStatus = $('#market-status');
+
+function validMarketUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch { /* Incomplete URL. */ }
+  return '';
+}
+
+function showMarketError(message = '') {
+  marketStatus.textContent = message;
+  marketStatus.className = 'error';
+  marketStatus.hidden = !message;
+  marketUrl.setAttribute('aria-invalid', String(!!message));
+}
+
+// Keep this navigation preference local to the popup, separate from sync credentials.
+try {
+  marketLink.href = validMarketUrl(localStorage.getItem('marketUrl')) || defaultMarket;
+} catch { /* Keep the built-in link if storage is unavailable. */ }
+marketUrl.value = marketLink.href;
+
+function saveMarketUrl() {
+  const url = validMarketUrl(marketUrl.value.trim());
+  if (!url) return showMarketError('Enter an HTTPS URL without a username or password.');
+  try {
+    if (url === defaultMarket) localStorage.removeItem('marketUrl');
+    else localStorage.setItem('marketUrl', url);
+    marketLink.href = marketUrl.value = url;
+    showMarketError();
+  } catch {
+    showMarketError('Could not save the URL.');
+  }
+}
+marketUrl.oninput = () => showMarketError();
+marketUrl.onchange = saveMarketUrl;
+marketUrl.onkeydown = event => {
+  if (event.key === 'Enter' && !event.isComposing) marketUrl.blur();
+};
+window.addEventListener('pagehide', () => {
+  if (marketUrl.value !== marketLink.href) saveMarketUrl();
+});
+$('#market-reset').onclick = () => {
+  marketUrl.value = defaultMarket;
+  saveMarketUrl();
+};
+
 const categoryField = $('#category-options');
 const uncategorized = '未分类';
 function categoryNames(lines) {
