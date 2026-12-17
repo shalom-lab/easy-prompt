@@ -1,0 +1,44 @@
+1
+00:00:00,200 --> 00:00:03,750
+Still retyping that prompt?
+Save it once with Easy Prompt.
+
+2
+00:00:04,200 --> 00:00:08,800
+Enter a prompt, add a tag and click Add.
+
+3
+00:00:09,200 --> 00:00:11,100
+Star it to find it later.
+
+4
+00:00:11,100 --> 00:00:13,800
+Pin it to add it to your right-click menu.
+
+5
+00:00:14,200 --> 00:00:16,700
+Right-click in a text field
+and choose Insert Prompt.
+
+6
+00:00:16,700 --> 00:00:20,750
+Choose “meetings” to insert the saved text.
+
+7
+00:00:21,250 --> 00:00:25,800
+Choose Favorites only
+to see the prompts you starred.
+
+8
+00:00:26,250 --> 00:00:28,200
+Your prompts stay local by default.
+
+9
+00:00:28,200 --> 00:00:30,850
+Sync with a private GitHub repository
+if you choose.
+
+10
+00:00:31,200 --> 00:00:35,900
+Save once. Reuse often.
+Get Easy Prompt for Chrome.

@@ -1,0 +1,17 @@
+Easy Prompt for Chrome | Save a prompt and reuse it with a right-click
+
+Turn your go-to prompts into shortcuts. In this 36-second demo, save a meeting prompt, tag it, and insert it in a text field without retyping.
+
+Install Easy Prompt for Chrome
+https://chromewebstore.google.com/detail/bnmkcmfcfogkjphiokihhgidegkplpak
+
+00:00 Save a reusable prompt
+00:09 Star and pin
+00:14 Insert with a right-click
+00:21 Filter favorites
+00:26 Optional private GitHub sync
+
+Easy Prompt is free and open source. Prompts stay on your device unless you enable sync or share them. The right-click menu is illustrated for clarity.
+
+Website: https://shalom-lab.github.io/easy-prompt/?lang=en
+Source: https://github.com/shalom-lab/easy-prompt
