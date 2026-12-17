@@ -19,6 +19,8 @@
 
 > 💡 访问 [Prompt Hub](https://shalom-lab.github.io/awesome-prompt/)，发现社区精选提示词，管理个人提示词库，分享喜欢的作品。
 
+官网首次访问时自动匹配浏览器语言并保存到本机，手动切换后沿用新选择。分享链接指定的语言只影响本次打开。
+
 ## 用 Easy Prompt 同步到 Awesome Prompt
 
 在 [Prompt Hub](https://shalom-lab.github.io/awesome-prompt/) 中无需登录即可浏览「精选提示词」。选中提示词后，导出 JSON，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Confirm**。

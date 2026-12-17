@@ -24,6 +24,8 @@ test('site languages, saved preference, sharing and responsive tour', async t =>
   }
   const picker = page.locator('#lang')
   assert.equal(await picker.inputValue(), 'zh-Hant')
+  const storedLanguage = () => page.evaluate(() => localStorage.getItem('easy-prompt.site.language'))
+  assert.equal(await storedLanguage(), 'zh-Hant')
   const codes = await picker.locator('option').evaluateAll(opts => opts.map(o => o.value))
   assert.equal(codes.length, 11)
   await picker.selectOption('ja')
@@ -31,6 +33,7 @@ test('site languages, saved preference, sharing and responsive tour', async t =>
   assert.equal(await picker.inputValue(), 'ja')
   await page.goto(base+'?lang=fr&test=ignored')
   assert.equal(await picker.inputValue(), 'fr')
+  assert.equal(await storedLanguage(), 'ja')
   await page.click('#share')
   assert.equal(await page.inputValue('#address'), base+'?lang=fr')
   await page.keyboard.press('Escape')

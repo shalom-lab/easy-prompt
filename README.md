@@ -19,6 +19,8 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 
 [![Easy prompt](chrome-web-store/promo-marquee-1400x560.png)](https://shalom-lab.github.io/easy-prompt/)
 
+The website saves the first supported browser language locally. Switching languages updates this preference. Shared links can open in another language without changing your preference.
+
 ## Use Easy Prompt with Awesome Prompt
 
 Browse **Featured Prompts** in [Prompt Hub](https://shalom-lab.github.io/awesome-prompt/) without signing in. Export a selection and choose **Import → Confirm** in [Easy Prompt](https://github.com/shalom-lab/easy-prompt).
