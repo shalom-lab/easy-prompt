@@ -16,6 +16,12 @@ test('site languages, saved preference, sharing and responsive tour', async t =>
     return route.fulfill({ path: resolve(__dirname,'../site',name || 'index.html') })
   })
   await page.goto(base)
+  for (const [title, href] of [['Prompt Hub', 'https://shalom-lab.github.io/awesome-prompt/'], ['GitHub', 'https://github.com/shalom-lab/easy-prompt']]) {
+    const link = page.getByRole('link', { name: title, exact: true })
+    assert.equal(await link.getAttribute('title'), title)
+    assert.equal(await link.getAttribute('href'), href)
+    assert.ok(await link.locator('svg').isVisible())
+  }
   const picker = page.locator('#lang')
   assert.equal(await picker.inputValue(), 'zh-Hant')
   const codes = await picker.locator('option').evaluateAll(opts => opts.map(o => o.value))
@@ -40,6 +46,7 @@ test('site languages, saved preference, sharing and responsive tour', async t =>
         if (document.documentElement.lang !== lang) problems.push('language')
         if ([...document.querySelectorAll('[data-i18n]')].some(el => !el.textContent.trim())) problems.push('empty translation')
         if (document.documentElement.scrollWidth > innerWidth) problems.push('overflow')
+        if ([...document.querySelectorAll('nav .nav-icon')].some(el => el.offsetWidth < 32)) problems.push('icon size')
         const steps = document.querySelectorAll('#steps button')
         if (steps.length !== 5) problems.push('tour count')
         for (const step of steps) {
