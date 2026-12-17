@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
-[介绍页](https://shalom-lab.github.io/easy-prompt/) | [English](README.md) | [中文](README_CN.md)
+[介绍页](https://shalom-lab.github.io/easy-prompt/) · 支持 11 种语言 | [English](README.md) | [中文](README_CN.md)
 
 </div>
 

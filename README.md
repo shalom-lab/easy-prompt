@@ -11,7 +11,7 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
-[Website](https://shalom-lab.github.io/easy-prompt/) | [English](README.md) | [中文](README_CN.md)
+[Website](https://shalom-lab.github.io/easy-prompt/) · 11 languages | [English](README.md) | [中文](README_CN.md)
 
 </div>
 
