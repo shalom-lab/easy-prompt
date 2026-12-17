@@ -15,3 +15,5 @@ Easy Prompt is free and open source. Prompts stay on your device unless you enab
 
 Website: https://shalom-lab.github.io/easy-prompt/?lang=en
 Source: https://github.com/shalom-lab/easy-prompt
+
+Music: J. S. Bach — Prelude in C major, BWV 846, bars 1–11. Synthesized piano, based on the 1866 Bach-Gesellschaft edition.
