@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Easy Prompt · Store artwork</title>
+<style>
+*{box-sizing:border-box}
+body{background:#ced1dc;padding:30px;margin:0;display:grid;justify-items:center;gap:34px;color:#171831;font:20px "Segoe UI",sans-serif}
+.frame{--accent:#4148d4;--pale:#e0e5ff;width:1280px;height:800px;background:#fbfaf6;position:relative;overflow:hidden;isolation:isolate}
+.art{position:absolute;inset:0 0 0 51%;background-color:var(--pale);background-image:radial-gradient(#27265429 1px,transparent 1px);background-size:20px 20px;z-index:-1}
+.art:before{content:"";position:absolute;inset:15% -15% 12% 0;background:var(--accent);border-radius:50% 38% 45% 52%;transform:rotate(-21deg)}
+.brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:750;letter-spacing:-1px}
+.brand img{width:46px;height:46px}
+.copy{position:absolute;left:76px;top:68px;width:510px}
+h1{font-size:76px;letter-spacing:-4px;line-height:1.04;margin:0;font-weight:750}
+em{font-style:normal;color:var(--accent)}
+p{font-size:26px;line-height:1.46;color:#50546a;max-width:475px;margin:28px 0}
+.shot{position:absolute;width:414px;right:92px;top:55px;border-radius:16px;box-shadow:0 24px 60px #1914443b;overflow:hidden;background:white}
+.shot img{width:100%;display:block}
+.box{position:absolute;border:3px solid var(--accent);border-radius:8px;box-shadow:0 0 0 5px #ffffffb3}
+.note{display:inline-flex;align-items:center;gap:14px;padding:15px 21px;background:var(--pale);font-weight:650;color:var(--accent);border-radius:12px;font-size:22px}
+.flip .note:before{transform:rotate(-90deg)}
+.note:before{content:'↗';font-size:25px}
+.step{font:600 18px Consolas,monospace;color:var(--accent);margin:106px 0 24px;letter-spacing:2px}
+.flip .copy{left:720px}
+.flip .art{inset:0 51% 0 0;transform:scaleX(-1)}
+.flip .shot{left:94px;right:auto}
+.cursor{position:absolute;filter:drop-shadow(2px 5px 5px #17265350);width:42px}
+.marquee{width:1400px;height:560px}
+.marquee .copy{top:64px;width:720px}
+.marquee .art{left:58%}
+.marquee .shot{width:462px;right:90px;top:55px;transform:rotate(4deg)}
+.marquee h1{margin:54px 0 26px;font-size:85px}
+.marquee .note{position:absolute;bottom:50px;right:404px;background:#24233f;color:white;transform:rotate(-5deg)}
+.small{width:440px;height:280px;padding:30px;background:#e6eaff}
+.small .brand{font-size:22px;gap:9px}
+.small .brand img{width:32px;height:32px}
+.small h1{font-size:46px;letter-spacing:-2px;margin-top:42px}
+.small .art{left:70%}
+.small .art:before{inset:15% -65% 12% 18%}
+.small .cursor{width:58px;right:46px;bottom:52px}
+</style>
+<body><script>
+const brand='<div class="brand"><img src="icon128.png" alt="">Easy Prompt</div>'
+const pointer=(x,y)=>'<svg class="cursor" viewBox="0 0 36 40" style="left:'+x+'px;top:'+y+'px"><path d="M3 3 31 22 18 24 10 35Z" stroke-linejoin="round" fill="#24203e" stroke="white" stroke-width="3"/></svg>'
+const shots=[
+ ['save','Keep a good<br><em>prompt.</em>','Save selected text from a web page, or write a prompt in the extension.','Ctrl + Enter to save',[9,93,342,146],'#4547d9','#e1e5ff'],
+ ['filter','Find your<br><em>favorites.</em>','Star the prompts you love. Narrow your search by tag, category or pin status.','Filter by favorites',[197,280,152,38],'#7c4097','#f2e4fb'],
+ ['edit','Give each<br>idea <em>a home.</em>','Double-click a prompt to edit its text, choose a category and add tags.','Space separates tags',[28,392,305,68],'#126758','#d7f2e8'],
+ ['library','Right-click.<br><em>Reuse.</em>','Pin your go-to prompts. Right-click a text field and choose Insert Prompt.','Blue rows are pinned',[9,282,342,73],'#274fbf','#dceaff'],
+ ['sync','Keep your<br>library <em>yours.</em>','Save locally by default. Turn on sync to merge prompts with a private GitHub repository.','Choose what to upload',[20,241,320,42],'#5245bb','#e9e5ff']
+]
+function draw(id,style,html,colors=''){
+  document.body.insertAdjacentHTML('beforeend','<article class="frame '+style+'" id="'+id+'" style="'+colors+'"><div class="art"></div>'+html+'</article>')
+}
+const img=n=>'<img src="../site/assets/'+n+'.png" alt="">'
+shots.forEach(([name,title,description,note,[x,y,w,h],accent,pale],i)=>{
+  const content=brand+'<div class="step">0'+(i+1)+' / 05</div><h1>'+title+'</h1><p>'+description+'</p><div class="note">'+note+'</div>'
+  const box='<div class="box" style="left:'+x*1.15+'px;top:'+y*1.15+'px;width:'+w*1.15+'px;height:'+h*1.15+'px"></div>'
+  draw('screenshot-0'+(i+1)+'-1280x800',i%2?'flip':'','<div class="copy">'+content+'</div><div class="shot">'+img(name)+box+'</div>'+pointer((i%2?94:774)+(x+w-22)*1.15,(y+h-8)*1.15+55),'--accent:'+accent+';--pale:'+pale)
+})
+draw('promo-small-440x280','small',brand+'<h1>Save once.<br><em>Reuse often.</em></h1>'+pointer(342,156))
+draw('promo-marquee-1400x560','marquee','<div class="copy">'+brand+'<h1>Save a prompt.<br><em>Use it again.</em></h1><p>Your prompt library, a right-click away.</p></div><div class="shot">'+img('library')+'</div><div class="note">Insert Prompt</div>'+pointer(882,484))
+</script></body></html>

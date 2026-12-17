@@ -11,11 +11,11 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
-[English](README.md) | [中文](README_CN.md)
+[介绍页](https://shalom-lab.github.io/easy-prompt/) | [English](README.md) | [中文](README_CN.md)
 
 </div>
 
-![Easy prompt](images/promotional_tile_large.png)
+[![Easy prompt](chrome-web-store/promo-marquee-1400x560.png)](https://shalom-lab.github.io/easy-prompt/)
 
 > 💡 **寻找优质提示词？**  
 > 访问 [精选提示词](https://shalom-lab.github.io/awesome-prompt/)，发现并分享社区作品。
@@ -32,7 +32,7 @@
 
 在插件 **Tags** 输入框按空格生成标签，每条最多输入 3 个，重复标签只计算一次。点击 × 或在空输入框按退格移除。最后一个标签也可直接保存。网页或文件导入的更多标签会保留。
 
-在 Awesome Prompt 的「我的提示词」点击 **分类与标签**。输入分类，标签用空格分隔，按回车添加。多选后点击 **整理**，只勾选要统一替换的字段。保存需要私有仓库的 Contents 写权限。分类、标签和钉住状态可以组合筛选。投稿时请单独填写要公开的标签。
+在 Awesome Prompt 的「我的提示词」点击 **编辑提示词**。输入分类，标签用空格分隔，按回车添加。多选后点击 **整理**，只勾选要统一替换的字段。保存需要私有仓库的 Contents 写权限。分类、标签和钉住状态可以组合筛选。投稿前请逐条检查将要公开的标签。
 
 私有库和插件完整导出使用同一种记录格式。
 
@@ -51,7 +51,10 @@
 1. 在 GitHub 新建一个**私有仓库**，名称自定，建议勾选创建 README。不要把凭据写进仓库。
 2. [创建细粒度 Token](https://github.com/settings/personal-access-tokens/new)，只授权该数据仓库。插件需要 **Contents → Read and write**，建议给网页单独创建 **Contents → Read-only** 的 Token。
 3. 打开插件 **Settings → GitHub sync**，输入 `owner/repo` 或 GitHub 仓库链接和插件 Token。选择 **Pinned**（默认，仅钉住）、**Unpinned**（仅未钉住）或 **All**（全部），点击 **Save & sync**，允许访问 GitHub API。
-4. 在 [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/) 进入 **我的提示词**，填写相同仓库和只读 Token。点击刷新读取最新内容。需要恢复时，导出选中项，再用插件导入，保留分类、标签和钉住状态。
+4. **任选一种方式打开 Awesome Prompt。**
+   - **方式一 · 使用[作者的站点](https://shalom-lab.github.io/awesome-prompt/)**。直接点击插件工具栏的 **Prompt Hub**，无需部署。
+   - **方式二 · 部署自己的站点**。[Fork awesome-prompt](https://github.com/shalom-lab/awesome-prompt/fork) 并保留仓库名。在 Fork 的 **Actions** 中启用工作流，到 **Settings → Pages → Build and deployment** 将 **Source** 设为 **GitHub Actions**。进入 **Actions → Deploy to GitHub Pages → Run workflow**，选择 `main` 并运行。成功后，将 **Settings → Pages** 显示的网址（通常是 `https://你的用户名.github.io/awesome-prompt/`）填入插件 **Settings → Prompt Hub URL**。部署无需 Token，私有提示词和 Token 都不要放进公开 Fork。
+5. **连接并验证**。打开所选站点，点击顶部设置齿轮，填写**第 1 步创建的私有数据仓库**和网页只读 Token，点击 **保存并连接**。在「我的提示词」点刷新，核对上传范围内的提示词是否出现。需要恢复部分提示词时，勾选后导出，再到插件点 **Import → Confirm**。
 
 仓库地址格式正确后，点击右侧 GitHub 图标即可在新标签页打开仓库。可以先填仓库，再离开弹窗去复制 Token。未提交的仓库、Token 和上传范围暂存在扩展会话中，保存成功、关闭同步或重启浏览器后清除草稿。后台同步只使用已保存的配置。同一仓库的 Token 留空会沿用已保存的值。
 
@@ -59,18 +62,18 @@
 
 **增量合并**使用默认分支上的单个文件 `easy-prompts-data/prompts.json`（上限 1 MB）。上传追加所选范围内缺少的记录，并按更新时间合并星标。保存配置后，点击 **Pull to local** 会拉取全部远端记录，追加本地缺少的记录，并更新匹配记录的分类和标签。修改正文或切换钉住状态会保留新旧版本，删除和缩小同步范围不会清理另一端。远端删除仅在 Awesome Prompt 的 BYOK 私有库中手动确认。再次拉取可能恢复曾在本地删除的记录。
 
-插件 Token 保存在扩展本地存储中，未单独加密。在插件弹窗的设置中关闭 **GitHub sync** 开关可清除凭据。网页凭据另存在浏览器 localStorage，同源脚本可读取。请在「我的提示词 → 设置」中清除。两端直接访问 GitHub。关闭同步不会删除远端文件，旧版本仍保留在 Git 历史中。
+插件 Token 保存在扩展本地存储中，未单独加密。在插件弹窗的设置中关闭 **GitHub sync** 开关可清除凭据。网页凭据另存在浏览器 localStorage，同源脚本可读取。请在网页「设置」中清除。两端直接访问 GitHub。关闭同步不会删除远端文件，旧版本仍保留在 Git 历史中。
 
 ## 💻️ 用户界面
 
 ### 保存提示词
-![Save Prompts](images/save-prompt.gif)
+![Save Prompts](chrome-web-store/screenshot-01-1280x800.png)
 
 ### 插入提示词
-![Insert Prompts](images/insert-prompt.gif)
+![Insert Prompts](chrome-web-store/screenshot-04-1280x800.png)
 
 ### 管理提示词
-![Manage Prompts](images/manage-prompt.gif)
+![Manage Prompts](chrome-web-store/screenshot-03-1280x800.png)
 
 ## ✨ 功能特点
 

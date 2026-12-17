@@ -11,14 +11,14 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
-[English](README.md) | [中文](README_CN.md)
+[Website](https://shalom-lab.github.io/easy-prompt/) | [English](README.md) | [中文](README_CN.md)
 
 </div>
 
 > 💡 **Looking for amazing prompts?**  
 > Visit our [Featured Prompts](https://shalom-lab.github.io/awesome-prompt/) to discover, share and use curated prompts from the community!
 
-![Easy prompt](images/promotional_tile_large.png)
+[![Easy prompt](chrome-web-store/promo-marquee-1400x560.png)](https://shalom-lab.github.io/easy-prompt/)
 
 ## Use Easy Prompt with Awesome Prompt
 
@@ -32,7 +32,7 @@ In **Settings → Categories**, enter one category per line. The list saves loca
 
 In the extension, press Space to add a tag. Enter up to three unique tags per prompt. Click × or press Backspace in the empty field to remove one. Saving includes the last tag. Extra tags from the website or imports are preserved.
 
-In **My prompts**, choose **Category & tags**. Enter a category, separate tags with spaces and press Enter to add them. Select several cards and choose **Organize** to replace only the checked fields. Saving requires Contents write permission for the private repository. Filter by category, tags and pin status together. Public submission tags are entered separately.
+In **My prompts**, choose **Edit prompt**. Enter a category, separate tags with spaces and press Enter to add them. Select several cards and choose **Organize** to replace only the checked fields. Saving requires Contents write permission for the private repository. Filter by category, tags and pin status together. Check each prompt’s tags before public submission.
 
 The private file and full extension backups use this record format.
 
@@ -51,7 +51,10 @@ The private file and full extension backups use this record format.
 1. Create a **private GitHub repository** with any name. Initialize it with a README. Keep tokens out of the repository.
 2. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to that repository. Grant **Contents → Read and write** for the extension. Use a separate **Contents → Read-only** token for the website.
 3. In **Settings → GitHub sync**, enter `owner/repo` or a GitHub repository URL and the extension token. Choose **Pinned** (default), **Unpinned** or **All**. Click **Save & sync** and allow GitHub API access.
-4. Open **My prompts** on [Awesome Prompt](https://shalom-lab.github.io/awesome-prompt/), enter the same repository and the read-only token. Refresh to load changes. To restore a selection with categories, tags and pin states, export and import the file into the extension.
+4. **Choose where to open Awesome Prompt.**
+   - **Option A · Use the [hosted site](https://shalom-lab.github.io/awesome-prompt/).** Open **Prompt Hub** in Easy Prompt. No deployment needed.
+   - **Option B · Host your own site.** [Fork awesome-prompt](https://github.com/shalom-lab/awesome-prompt/fork) and keep the repository name. In your fork, enable workflows under **Actions**. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**. Under **Actions → Deploy to GitHub Pages → Run workflow**, select `main` and run it. After deployment, copy the URL from **Settings → Pages** (usually `https://YOUR-USERNAME.github.io/awesome-prompt/`) into the extension’s **Settings → Prompt Hub URL**. Keep your prompts and tokens out of the public fork. No token is needed for deployment.
+5. **Connect and verify.** On your chosen site, click the settings gear and enter the **private data repository from step 1** and the website’s read-only token. Click **Save and connect**. Open **My prompts** and refresh to check that a prompt in your upload scope appears. To restore selected prompts, export them and choose **Import → Confirm** in the extension.
 
 The GitHub icon opens the repository in a new tab when the address is valid. You can leave the popup to copy your token. The extension keeps the unfinished repository, token and upload scope in session storage until you save successfully, turn off sync or restart the browser. Background sync uses only saved settings. A blank token keeps the saved token for the same repository.
 
@@ -59,18 +62,18 @@ Sync is off by default. Local edits are saved immediately and batched for backgr
 
 **Incremental sync** appends missing records to `easy-prompts-data/prompts.json` on the default branch (1 MB limit). The filter applies to uploads only. After saving, choose **Pull to local** to append missing records from the whole remote file. Matching records can receive updated categories and tags. Text edits and pin changes keep both versions. Only the private BYOK view of Awesome Prompt can explicitly remove remote entries. Sync never propagates deletions, so pulling can restore locally deleted prompts.
 
-The extension stores the token locally without additional encryption. Turn off **GitHub sync** in the popup settings to clear it. The website separately stores credentials in localStorage, accessible to same-origin scripts. Clear them in My prompts → Settings. Both clients contact GitHub directly. Turning sync off leaves the snapshot and Git history intact.
+The extension stores the token locally without additional encryption. Turn off **GitHub sync** in the popup settings to clear it. The website separately stores credentials in localStorage, accessible to same-origin scripts. Clear them in the website’s Settings. Both clients contact GitHub directly. Turning sync off leaves the snapshot and Git history intact.
 
 ## 💻️ UI
 
 ### Save Prompts
-![Save Prompts](images/save-prompt.gif)
+![Save Prompts](chrome-web-store/screenshot-01-1280x800.png)
 
 ### Insert Prompts
-![Insert Prompts](images/insert-prompt.gif)
+![Insert Prompts](chrome-web-store/screenshot-04-1280x800.png)
 
 ### Manage Prompts
-![Manage Prompts](images/manage-prompt.gif)
+![Manage Prompts](chrome-web-store/screenshot-03-1280x800.png)
 
 ## ✨ Features
 
