@@ -17,14 +17,13 @@
 
 [![Easy prompt](chrome-web-store/promo-marquee-1400x560.png)](https://shalom-lab.github.io/easy-prompt/)
 
-> 💡 **寻找优质提示词？**  
-> 访问 [精选提示词](https://shalom-lab.github.io/awesome-prompt/)，发现并分享社区作品。
+> 💡 访问 [Prompt Hub](https://shalom-lab.github.io/awesome-prompt/)，发现社区精选提示词，管理个人提示词库，分享喜欢的作品。
 
 ## 用 Easy Prompt 同步到 Awesome Prompt
 
-[精选提示词](https://shalom-lab.github.io/awesome-prompt/)无需登录。选中提示词后，导出 JSON，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Confirm**。
+在 [Prompt Hub](https://shalom-lab.github.io/awesome-prompt/) 中无需登录即可浏览「精选提示词」。选中提示词后，导出 JSON，再到 [Easy Prompt 插件](https://github.com/shalom-lab/easy-prompt) 中选择 **Import → Confirm**。
 
-工具栏的 **Prompt Hub** 默认打开[精选提示词](https://shalom-lab.github.io/awesome-prompt/)。在插件 **Settings → Prompt Hub URL** 填写可信的 HTTPS 地址，例如自己 Fork 后部署的 GitHub Pages 网址。按回车或移开焦点自动保存到本机，点 **Reset** 恢复默认地址。更改链接不影响 GitHub 同步，插件不会将 Token 传给目标网站。
+在插件 **Settings → Prompt Hub URL** 填写可信的 HTTPS 地址，例如自己 Fork 后部署的 GitHub Pages 网址。按回车或移开焦点自动保存到本机，点 **Reset** 恢复默认地址。更改链接不影响 GitHub 同步，插件不会将 Token 传给目标网站。
 
 ### 分类和标签
 
