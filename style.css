@@ -5,7 +5,7 @@ header,main,footer{width:min(1180px,90%);margin:auto}
 header,nav,.brand,.cta,.primary,.ticket,.insert,.bar,footer,.kicker{display:flex;align-items:center}
 header,footer{justify-content:space-between;border-bottom:1px solid var(--edge);padding:24px 0}
 .brand{gap:10px;font-size:22px;font-weight:750;letter-spacing:-.7px}
-nav{gap:20px;font-size:14px;font-weight:600}
+nav{gap:5px;font-size:14px;font-weight:600}
 a{text-decoration:none;color:inherit}
 a:hover,button:hover{color:var(--blue)}
 button{background:transparent;border:none;color:inherit;font:inherit;cursor:pointer}
@@ -55,7 +55,6 @@ footer{border-top:1px solid var(--edge);border-bottom:none;font-size:14px;color:
 .hero,#guide,.hub{grid-template-columns:1fr;gap:32px;padding:42px 0}
 .hero{max-width:600px;margin:auto}
 h1{font-size:clamp(39px,9vw,66px)}
-nav{gap:14px}
 nav a:first-child{display:none}
 figure{padding:16px 0}
 }
@@ -63,8 +62,7 @@ figure{padding:16px 0}
 header{padding:16px 0}
 .brand{font-size:18px;gap:7px}
 .brand img{width:28px;height:28px}
-nav a:nth-child(2){display:none}
-nav{font-size:13px;gap:10px}
+nav{font-size:13px;gap:2px}
 
 .cta{gap:8px}
 .primary,.secondary{font-size:14px;padding:12px 13px}
@@ -76,9 +74,12 @@ p{font-size:16px}
 :lang(ja) h1,:lang(ko) h1{font-size:clamp(25px,3.65vw,52px)}
 html:not(:lang(zh)) h1{line-height:1.14}
 html:not(:lang(zh),:lang(ja),:lang(ko)) h1{font-size:clamp(32px,4.35vw,64px)}
-#share{display:grid;place-items:center;padding:6px;border-radius:6px}
-#share:hover,#close:hover{background:#e9e9f9}
-#share svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none}
+nav a:first-child{margin-right:10px}
+.nav-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;padding:0}
+.nav-icon:is(:hover,:focus-visible),#close:hover{background:#e9e9f9;color:var(--blue)}
+.nav-icon svg{width:19px;height:19px}
+.nav-icon svg:not(.github-icon){stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+nav .picker{margin-left:8px}
 .picker{position:relative}
 #lang{appearance:none;cursor:pointer;border:1px solid #cecfdb;background:transparent;border-radius:8px;color:inherit;font:inherit;padding:6px 26px 6px 10px}
 .picker:after{content:"";position:absolute;top:42%;right:11px;border:solid currentColor;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:rotate(45deg);pointer-events:none}
@@ -96,7 +97,6 @@ dialog .cta>*{padding:10px 14px}
   html:not(:lang(zh),:lang(ja),:lang(ko)) h1{font-size:clamp(29px,8.4vw,58px)}
 }
 @media(max-width:680px){
-  nav a:nth-child(2){display:none}
   #lang{position:absolute;inset:0;width:100%;height:100%;opacity:0}
   #short{display:block;padding:5px 21px 5px 6px;border:1px solid var(--edge);border-radius:7px}
   .picker:after{right:8px}
@@ -105,6 +105,7 @@ dialog .cta>*{padding:10px 14px}
 @media(max-width:390px){
   .brand{font-size:16px;gap:5px}
   .brand img{width:24px;height:24px}
-  nav{gap:5px}
-  #share{padding:4px}
+  nav{gap:0}
+  nav .picker{margin-left:2px}
+  .nav-icon{width:32px}
 }
