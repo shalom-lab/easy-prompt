@@ -11,7 +11,7 @@ A powerful browser extension that helps you save and quickly reuse prompts acros
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://spdx.org/licenses/MIT.html)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/shalom-lab/easy-prompt/pulls)
 
-[Website](https://shalom-lab.github.io/easy-prompt/) · 11 languages | [English](README.md) | [中文](README_CN.md)
+[Chrome Web Store](https://chromewebstore.google.com/detail/easy-prompt/bnmkcmfcfogkjphiokihhgidegkplpak) · [Website](https://shalom-lab.github.io/easy-prompt/) · 11 languages | [English](README.md) | [中文](README_CN.md)
 
 </div>
 
@@ -105,7 +105,7 @@ The extension stores the token locally without additional encryption. Turn off *
 <details open>
 <summary><b>Chrome Web Store (Recommended)</b></summary>
 
-1. Visit the [Chrome Web Store](https://chromewebstore.google.com/detail/bnmkcmfcfogkjphiokihhgidegkplpak?utm_source=item-share-cb)
+1. Visit the [Chrome Web Store](https://chromewebstore.google.com/detail/easy-prompt/bnmkcmfcfogkjphiokihhgidegkplpak)
 2. Click "Add to Chrome"
 3. Confirm the installation
 </details>
