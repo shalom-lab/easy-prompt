@@ -308,6 +308,22 @@ api.storage.local.get(['groupInsertByCategory', 'showRecentPrompts']).then(setti
   menuSwitch($('#recent-insert'), 'showRecentPrompts', settings.showRecentPrompts !== false);
 }).catch(() => showToast('Could not load menu settings.', true));
 
+// A library tab may stay open while the popup changes the same settings.
+api.storage.onChanged.addListener(({ categories, groupInsertByCategory, showRecentPrompts }, area) => {
+  if (area !== 'local') return;
+  if (categories && document.activeElement !== categoryField) {
+    categoryField.value = categoryNames(categories.newValue || []).join('\n');
+  }
+  if (groupInsertByCategory) $('#group-insert').setAttribute('aria-checked', String(groupInsertByCategory.newValue === true));
+  if (showRecentPrompts) $('#recent-insert').setAttribute('aria-checked', String(showRecentPrompts.newValue !== false));
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== 'marketUrl') return;
+  marketLink.href = validMarketUrl(event.newValue) || defaultMarket;
+  if (document.activeElement !== marketUrl) marketUrl.value = marketLink.href;
+});
+
 categoryField.oninput = () => {
   const categories = categoryNames(categoryField.value.split('\n'));
   api.storage.local.set({ categories }).catch(() => showToast('Could not save categories.', true));

@@ -160,6 +160,10 @@ input:not([type="checkbox"]):focus,
 }
 #filter-menu #select-mode { border-top: 1px solid #e3e9f4; margin-top: 4px; padding-top: 9px; color: #245e9e; }
 #filter-menu #select-mode::before { content: '☑'; }
+#filter-menu #open-library { color: #245e9e; }
+#filter-menu #open-library::before { display: none; }
+#open-library svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-width: 1.4; }
+#open-library svg:last-child { margin-left: auto; }
 #filter-menu {
   position: absolute;
   z-index: 5;

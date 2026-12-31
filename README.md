@@ -131,6 +131,7 @@ The extension stores the token locally without additional encryption. Turn off *
 
 ## Usage
 
+- **Prompt library** — Open the filter menu beside search and choose **Open library**. The new tab shares the popup’s local data. Click a card to view or edit it in a centered dialog. The grid, filters and scroll position stay in place. Press Ctrl + Enter (⌘ + Enter on macOS) to save. Press `/` to search, combine category, favorite and pin filters, or clear the filters to drag cards by their upper-left handles. The library asks before deleting, importing or discarding edits.
 - **Save** selected text with **Save to Easy Prompt** in the context menu. In the popup, enter a prompt and optional tags, then click **Add** or press Ctrl + Enter (⌘ + Enter on macOS).
 - **Insert** a pinned prompt by right-clicking an editable text box and choosing **Insert Prompt**. New entries start unpinned. Click the pin to enable insertion or use the copy button for any entry.
 - **Recent prompts** appear at the top of **Insert Prompt** with a 🕘. The last five successful inserts are listed once each, newest first. Turn off **Settings → Show last 5 inserts at the top** to hide the list and pause recording. Turning it back on restores the previous list. History stays local and is excluded from exports and GitHub sync.

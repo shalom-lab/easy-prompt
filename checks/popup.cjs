@@ -182,6 +182,7 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     await page.click('#pin-filter');
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     assert.equal(await page.getAttribute('#pin-filter', 'value'), 'unpinned');
     await page.mouse.move(1, 1);

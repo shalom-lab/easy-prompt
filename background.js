@@ -174,6 +174,7 @@ async function applyAction(action) {
         prompts[index] = edited;
       }
       if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
+      result.id = prompts[index].id;
       if (recentPromptIds.includes(item.id)) {
         updates.recentPromptIds = prompts[index].pinned
           ? recentPromptIds.map(id => id === item.id ? prompts[index].id : id)
@@ -233,7 +234,10 @@ async function applyAction(action) {
 }
 
 chrome.runtime.onMessage.addListener((action, sender, reply) => {
-  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
+  if (sender.id !== chrome.runtime.id) return;
+  const popup = sender.url === chrome.runtime.getURL('popup.html');
+  if (!popup && (sender.url !== chrome.runtime.getURL('library.html') ||
+      !['list', 'add', 'edit', 'delete', 'pin', 'move', 'append', 'sync'].includes(action.type))) return;
   if (action.type === 'takeInsertTarget') {
     reply({ target: takeInsertTarget(action.tabId) });
     return;

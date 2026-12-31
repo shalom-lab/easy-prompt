@@ -314,6 +314,26 @@ test('the popup receives the saved ID and failures only after storage finishes',
   assert.equal(state.prompts.length, 1);
 });
 
+test('only the packaged library can share prompt actions, without access to insertion', async () => {
+  const { chrome, list, calls } = extension(['first']);
+  chrome.runtime.id = 'extension';
+  chrome.runtime.getURL = path => 'chrome-extension://extension/' + path;
+  const sender = { id: 'extension', url: chrome.runtime.getURL('library.html') };
+  const message = (action, source = sender) => chrome.runtime.onMessage.fire(action, source, () => {});
+  assert.equal(message({ type: 'list' }, { ...sender, url: 'https://example.com/library.html' }), undefined);
+  assert.equal(message({ type: 'list' }, { ...sender, id: 'other' }), undefined);
+  assert.equal(message({ type: 'insert', target: {} }), undefined);
+  assert.equal(message({ type: 'takeInsertTarget' }), undefined);
+  assert.equal(message({ type: 'recordInsert' }), undefined);
+  assert.equal(calls.length, 0);
+  const [item] = await list();
+  const result = await new Promise(reply => chrome.runtime.onMessage.fire(
+    { type: 'edit', id: item.id, item: { text: 'updated' } }, sender, reply));
+  const [updated] = await list();
+  assert.equal(result.id, updated.id);
+  assert.equal(updated.text, 'updated');
+});
+
 test('batch delete removes exactly the selected IDs in one write, including duplicates by text', async () => {
   const { list, run, chrome } = extension(['same', 'same', 'third', 'fourth']);
   const [a, b, c, d] = await list();

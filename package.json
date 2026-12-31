@@ -1,10 +1,10 @@
 {
   "name": "easy-prompt",
-  "version": "1.2.9",
+  "version": "1.2.11",
   "description": "Browser extension to save and reuse prompts for AI platforms",
   "scripts": {
-    "test": "node --check popup.js && node --test",
-    "test:browser": "node --test checks/popup.cjs",
+    "test": "node --check popup.js && node --check prompt-ui.js && node --check library.js && node --check settings.js && node --test",
+    "test:browser": "node --test --test-concurrency=1 checks/popup.cjs checks/library.cjs",
     "build": "node build.js"
   },
   "repository": {

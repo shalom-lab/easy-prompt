@@ -74,6 +74,11 @@
             <button role="menuitemradio" value="pinned" aria-checked="false" tabindex="-1"><span>Pinned</span><small></small></button>
             <button role="menuitemradio" value="unpinned" aria-checked="false" tabindex="-1"><span>Unpinned</span><small></small></button>
             <button id="select-mode" role="menuitem" tabindex="-1">Select prompts</button>
+            <button id="open-library" role="menuitem" tabindex="-1" title="Open prompt library in a new tab">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 1.5h5v5h-5zM9.5 1.5h5v5h-5zM1.5 9.5h5v5h-5zM9.5 9.5h5v5h-5z"/></svg>
+              Open library
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -249,6 +254,7 @@
       <button class="confirm-import">Confirm</button>
     </div>
   </dialog>
+  <script src="prompt-ui.js"></script>
   <script src="popup.js"></script>
   <script src="settings.js"></script>
 </body>

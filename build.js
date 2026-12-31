@@ -13,7 +13,8 @@ const dist = join(__dirname, 'dist');
 mkdirSync(dist, { recursive: true });
 const stage = mkdtempSync(join(dist, '.stage-'));
 const files = [manifest.action.default_popup, 'popup.js', manifest.background.service_worker,
-  'styles.css', 'settings.js', 'settings.css', ...Object.values(manifest.icons)];
+  'styles.css', 'settings.js', 'settings.css', 'prompt-ui.js',
+  'library.html', 'library.css', 'library.js', ...Object.values(manifest.icons)];
 const packages = [];
 try {
   mkdirSync(join(stage, 'icons'));
