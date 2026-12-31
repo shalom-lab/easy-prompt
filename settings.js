@@ -180,6 +180,7 @@ $('#settings-btn').onclick = () => {
   settings.hidden = false;
   $('#settings-back').focus();
   updateAccess();
+  showInsertShortcut();
   if (!fields.disabled || fields.hidden) loadSyncSettings();
 };
 $('#settings-back').onclick = () => {
@@ -250,6 +251,62 @@ const categoriesReady = api.storage.local.get('categories').then(({ categories =
   categoryField.value = categoryNames(categories).join('\n');
   categoryField.disabled = false;
 }).catch(() => showToast('Could not load categories.', true));
+
+const editShortcut = $('#edit-shortcut');
+async function showInsertShortcut() {
+  const label = $('#insert-shortcut');
+  try {
+    const commands = await api.commands.getAll();
+    const command = commands.find(item => item.name === 'search-prompts');
+    label.textContent = command?.shortcut || 'Not assigned';
+    editShortcut.classList.toggle('unassigned', !command?.shortcut);
+  } catch {
+    label.textContent = 'Set shortcut';
+    editShortcut.classList.remove('unassigned');
+  }
+  editShortcut.setAttribute('aria-label', 'Change search and insert shortcut, ' + label.textContent);
+  editShortcut.closest('.setting-row').hidden = false;
+}
+
+editShortcut.onclick = async () => {
+  // Open the browser's own editor so users can see other extensions' assignments.
+  try {
+    if (api.commands.openShortcutSettings) {
+      await api.commands.openShortcutSettings();
+    } else {
+      const scheme = navigator.userAgent.includes('Edg/') ? 'edge' : 'chrome';
+      await api.tabs.create({ url: scheme + '://extensions/shortcuts' });
+    }
+  } catch {
+    showToast('Open your browser’s extension shortcuts to change this key.', true);
+  }
+};
+
+window.addEventListener('focus', () => {
+  if (!settings.hidden) showInsertShortcut();
+});
+
+function menuSwitch(button, key, initial) {
+  button.setAttribute('aria-checked', String(initial));
+  button.disabled = false;
+  button.onclick = async () => {
+    const enabled = button.getAttribute('aria-checked') !== 'true';
+    button.disabled = true;
+    try {
+      await api.storage.local.set({ [key]: enabled });
+      button.setAttribute('aria-checked', String(enabled));
+    } catch {
+      showToast('Could not save the menu setting.', true);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+api.storage.local.get(['groupInsertByCategory', 'showRecentPrompts']).then(settings => {
+  menuSwitch($('#group-insert'), 'groupInsertByCategory', settings.groupInsertByCategory === true);
+  menuSwitch($('#recent-insert'), 'showRecentPrompts', settings.showRecentPrompts !== false);
+}).catch(() => showToast('Could not load menu settings.', true));
 
 categoryField.oninput = () => {
   const categories = categoryNames(categoryField.value.split('\n'));

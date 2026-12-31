@@ -13,6 +13,9 @@ let prompts = [];
 let loadError;
 let dragging;
 let addedId;
+let insertTarget;
+let activeResult;
+let inserting = false;
 
 function showToast(message, isError = false) {
   $('.toast')?.remove();
@@ -76,12 +79,13 @@ function render() {
   dragging?.classList.remove('dragging');
   dragging = null;
   const query = search.value.trim().toLowerCase();
-  const canDrag = !selection && !query && !favoritesOnly && filter.value === 'all';
+  const canDrag = !insertTarget && !selection && !query && !favoritesOnly && filter.value === 'all';
   const rows = [];
   const counts = { all: 0, favorites: 0, pinned: 0, unpinned: 0 };
   visibleItems = [];
   for (const item of prompts) {
-    if (query && ![item.text, item.category, ...item.tags].join(' ').toLowerCase().includes(query)) continue;
+    if (insertTarget && !item.pinned) continue;
+    if (query && ![item.text, item.category || '未分类', ...item.tags].join(' ').toLowerCase().includes(query)) continue;
     const type = item.pinned ? 'pinned' : 'unpinned';
     const matchesPin = filter.value === 'all' || filter.value === type;
     if (item.favorite && matchesPin) counts.favorites++;
@@ -110,12 +114,15 @@ function render() {
   if (!rows.length) {
     const empty = document.createElement('li');
     empty.className = 'prompt-list-empty';
-    empty.textContent = loadError || (prompts.length ? 'No matches' : 'No prompts yet');
+    empty.textContent = loadError || (insertTarget && !prompts.some(item => item.pinned)
+      ? 'Pin a prompt in Easy Prompt to insert it here.'
+      : prompts.length ? 'No matches' : 'No prompts yet');
     rows.push(empty);
   }
   if (list.childElementCount !== rows.length || rows.some((row, i) => list.children[i] !== row)) {
     list.replaceChildren(...rows);
   }
+  if (insertTarget) highlightResult(0);
   revealAdded();
 }
 
@@ -142,7 +149,8 @@ function makeRow(item) {
   const text = row.querySelector('.prompt-text');
   text.textContent = item.text;
   const chips = row.querySelector('.prompt-tags');
-  const labels = item.tags.length ? item.tags : [item.category].filter(Boolean);
+  const labels = insertTarget ? [item.category || '未分类', ...item.tags]
+    : item.tags.length ? item.tags : [item.category].filter(Boolean);
   chips.hidden = !labels.length;
   for (const tag of labels.slice(0, 3)) {
     const chip = document.createElement('span');
@@ -153,6 +161,15 @@ function makeRow(item) {
   if (labels.length > 3) chips.append('+' + (labels.length - 3));
   text.title = [item.category, item.tags.join(' · '), item.text]
     .filter((s, i, a) => s && a.indexOf(s) === i).join('\n');
+
+  if (insertTarget) {
+    row.replaceChildren(row.querySelector('.prompt-content'));
+    row.id = 'result-' + item.id;
+    row.setAttribute('role', 'option');
+    row.onmousedown = event => event.preventDefault();
+    row.onclick = () => choosePrompt(item);
+    return row;
+  }
 
   const star = row.querySelector('.favorite-btn');
   showFavorite(star, item.favorite);
@@ -574,4 +591,58 @@ list.ondragend = () => {
   if (dragging) render();
 };
 
-refresh();
+function highlightResult(index) {
+  list.querySelector('[aria-selected=true]')?.setAttribute('aria-selected', 'false');
+  if (!visibleItems.length) {
+    activeResult = undefined;
+    search.removeAttribute('aria-activedescendant');
+    return;
+  }
+  activeResult = (index + visibleItems.length) % visibleItems.length;
+  const row = list.children[activeResult];
+  row.setAttribute('aria-selected', 'true');
+  search.setAttribute('aria-activedescendant', row.id);
+  row.scrollIntoView({ block: 'nearest' });
+}
+
+async function choosePrompt(item) {
+  if (!item || inserting) return;
+  inserting = true;
+  try {
+    await send({ type: 'insert', id: item.id, target: insertTarget });
+    window.close();
+  } catch {
+    showToast('Could not insert. Reopen the menu in the original field.', true);
+    inserting = false;
+  }
+}
+
+async function startPopup() {
+  try {
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    if (tab) insertTarget = (await send({ type: 'takeInsertTarget', tabId: tab.id })).target;
+  } catch { /* The regular library can still open without an active tab. */ }
+  if (insertTarget) {
+    document.body.classList.add('insert-mode');
+    $('h1').textContent = 'Insert Prompt';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Pinned prompts');
+    search.setAttribute('role', 'combobox');
+    search.setAttribute('aria-controls', list.id);
+    search.setAttribute('aria-expanded', 'true');
+    search.setAttribute('aria-autocomplete', 'list');
+    search.onkeydown = event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') window.close();
+      else if (event.key === 'Enter') choosePrompt(visibleItems[activeResult]);
+      else if (event.key === 'ArrowDown') highlightResult(activeResult + 1);
+      else if (event.key === 'ArrowUp') highlightResult(activeResult - 1);
+      else return;
+      event.preventDefault();
+    };
+    search.focus();
+  }
+  await refresh();
+}
+
+startPopup();

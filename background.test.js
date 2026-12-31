@@ -14,6 +14,7 @@ function extension(prompts) {
   const event = () => ({ addListener(fn) { this.fire = fn; } });
   const chrome = {
     runtime: { onMessage: event(), onInstalled: event(), onStartup: event() },
+    commands: { onCommand: event() },
     contextMenus: {
       onClicked: event(),
       create(options, done) { menus.set(options.id, options); done(); },
@@ -117,6 +118,138 @@ test('only pinned entries appear, and insertion targets the selected frame after
   assert.equal(calls[0].target.frameIds[0], 4);
 });
 
+test('grouping adds only nonempty categories, with collisions resolved among siblings', async () => {
+  const { chrome, state, context, list, menus, click, calls } = extension([
+    { text: 'one', category: ' Work ', tags: ['review'] },
+    { text: 'two', category: 'Design', tags: ['review'] },
+    { text: 'three', category: 'Work', tags: ['review'] },
+    { text: 'hidden', category: 'Private', pinned: false },
+    'other', { text: 'also other', category: '未分类' }
+  ]);
+  chrome.action = { openPopup() {} };
+  const [one, two, three] = await list();
+  const root = () => [...menus.values()].filter(m => m.parentId === 'insertPromptParent');
+  const entry = item => menus.get('insert_prompt_' + item.id);
+  await context.scheduleMenus();
+  assert.equal(entry(one).parentId, 'insertPromptParent');
+  assert.equal(root()[0].id, 'searchPrompts');
+  state.groupInsertByCategory = true;
+  chrome.storage.onChanged.fire({ groupInsertByCategory: { newValue: true } }, 'local');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(root().map(m => m.title), ['Search…', undefined, 'Work', 'Design', '未分类']);
+  assert.equal(entry(one).parentId, root()[2].id);
+  assert.equal(entry(three).parentId, entry(one).parentId);
+  assert.notEqual(entry(one).title, entry(three).title);
+  assert.equal(entry(two).title, 'review');
+  await click(entry(three).id);
+  assert.equal(calls[0].args[0], 'three');
+  state.showRecentPrompts = false;
+  state.groupInsertByCategory = false;
+  await context.scheduleMenus();
+  assert.equal(entry(three).parentId, 'insertPromptParent');
+  assert.equal(root().length, 7);
+});
+
+test('recent menu keeps the last five distinct successful inserts above search', async () => {
+  const { chrome, state, list, click, menus, calls, context } = extension(['a','b','c','d','e','f','g']);
+  chrome.action = { openPopup() {} };
+  const items = await list();
+  const insert = i => click('insert_prompt_' + items[i].id);
+  for (let i = 0; i < 6; i++) await insert(i);
+  await insert(2);
+  const ids = [2,5,4,3,1].map(i => items[i].id);
+  assert.deepEqual(state.recentPromptIds, ids);
+  const root = () => [...menus.values()].filter(m => m.parentId === 'insertPromptParent');
+  await context.scheduleMenus();
+  assert.deepEqual(root().slice(0,5).map(m => m.id), ids.map(id => 'recent_prompt_' + id));
+  assert.equal(root()[5].type, 'separator');
+  assert.equal(root()[6].id, 'searchPrompts');
+  assert.deepEqual(root().slice(8).map(m => m.title), ['a','g']);
+  await click(root()[2].id);
+  assert.equal(calls.at(-1).args[0], 'e');
+  assert.equal(state.recentPromptIds[0], items[4].id);
+  state.groupInsertByCategory = true;
+  await context.scheduleMenus();
+  assert.equal(root()[0].id, 'recent_prompt_' + items[4].id);
+  assert.equal(menus.get('insert_prompt_' + items[4].id).parentId, 'insert_category_0');
+  const previous = state.recentPromptIds.slice();
+  const execute = chrome.scripting.executeScript;
+  chrome.scripting.executeScript = async () => [{ result: false }];
+  await insert(6);
+  assert.deepEqual(state.recentPromptIds, previous);
+  chrome.scripting.executeScript = execute;
+  state.showRecentPrompts = false;
+  chrome.storage.onChanged.fire({ showRecentPrompts: { newValue: false } }, 'local');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(root()[0].id, 'searchPrompts');
+  await insert(6);
+  assert.deepEqual(state.recentPromptIds, previous);
+});
+
+test('recent IDs follow metadata edits and disappear on deletion and unpinning', async () => {
+  const { state, run, list, context } = extension(['first', 'second']);
+  const [a, b] = await list();
+  await Promise.all([a,b].map(item => context.insertPrompt(item.id, { tabId: 9, frameId: 0 })));
+  assert.deepEqual(state.recentPromptIds, [b.id, a.id]);
+  await run({ type: 'edit', id: a.id, item: { favorite: true } });
+  const [edited] = await list();
+  assert.deepEqual(state.recentPromptIds, [b.id, edited.id]);
+  await run({ type: 'pin', id: edited.id });
+  assert.deepEqual(state.recentPromptIds, [b.id]);
+  await run({ type: 'delete', id: b.id });
+  assert.deepEqual(state.recentPromptIds, []);
+});
+
+test('shortcut hands off only the focused frame and records the chosen result', async () => {
+  const { chrome, state, list, context, notifications } = extension(['first']);
+  let opened = 0;
+  chrome.action = { async openPopup() { opened++; } };
+  chrome.tabs = { query: async () => [{ id: 7 }] };
+  const shortcut = () => chrome.commands.onCommand.fire('search-prompts');
+  chrome.scripting.executeScript = async () => [{ frameId: 0, result: false }];
+  await shortcut();
+  assert.equal(opened, 0);
+  assert.match(notifications[0], /text box/);
+  chrome.scripting.executeScript = async ({ target }) => {
+    assert.equal(target.allFrames, true);
+    return [{ frameId: 0, result: false }, { frameId: 12, result: true }];
+  };
+  await shortcut();
+  assert.equal(opened, 1);
+  const target = context.takeInsertTarget(7);
+  assert.equal(target.frameId, 12);
+  assert.equal(state.recentPromptIds, undefined);
+  const [item] = await list();
+  chrome.scripting.executeScript = async options => {
+    assert.equal(options.target.frameIds[0], 12);
+    return [{ result: true }];
+  };
+  await context.insertPrompt(item.id, target);
+  assert.deepEqual(state.recentPromptIds, [item.id]);
+});
+
+test('search hands the clicked frame to one popup and rechecks pins before insertion', async () => {
+  const { chrome, context, click, calls, run, list, menus } = extension(['abc']);
+  let opened = 0;
+  chrome.action = { async openPopup() { opened++; } };
+  const [item] = await list();
+  await click('searchPrompts', { frameId: 5 });
+  assert.equal(opened, 1);
+  assert.equal(context.takeInsertTarget(8), null);
+  const target = context.takeInsertTarget(9);
+  assert.equal(context.takeInsertTarget(9), null);
+  assert.equal(target.frameId, 5);
+  assert.equal(calls[0].args[1], target.token);
+  await context.insertPrompt(item.id, target);
+  assert.equal(calls[1].target.frameIds[0], 5);
+  assert.deepEqual([...calls[1].args], ['abc', target.token]);
+  await run({ type: 'pin', id: item.id });
+  assert.match((await context.insertPrompt(item.id, target)).error, /changed/);
+  assert.equal(calls.length, 2);
+  await context.scheduleMenus();
+  assert.deepEqual([...menus.keys()], ['savePrompt']);
+});
+
 test('a rejected write reports failure and the queue recovers', async () => {
   const { chrome, run, list } = extension([]);
   const set = chrome.storage.local.set;
@@ -154,6 +287,11 @@ test('repeated tags and truncated menus are distinguishable and insert the right
     titles.push(menus.get(id).title);
     await click(id);
     assert.equal(calls.at(-1).args[0], item.text);
+    if (item === items[0]) {
+      await context.scheduleMenus();
+      assert.match(menus.get('recent_prompt_' + item.id).title, /one/);
+      assert.match(menus.get('insert_prompt_' + items[1].id).title, /two/);
+    }
   }
   assert.equal(new Set(titles).size, entries.length);
   assert.ok(titles.every(title => Array.from(title).length <= 30));

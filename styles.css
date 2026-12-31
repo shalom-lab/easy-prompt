@@ -383,7 +383,7 @@ input:not([type="checkbox"]):focus,
   pointer-events: none;
 }
 
-#prompt-list:not(.selecting) .prompt-item:is(:hover, :has(:focus-visible), .touch:focus-within) .prompt-tags {
+#prompt-list:not(.selecting, [role=listbox]) .prompt-item:is(:hover, :has(:focus-visible), .touch:focus-within) .prompt-tags {
   display: none;
 }
 
@@ -935,3 +935,26 @@ ul#prompt-list {
 #filter-menu #only-favorites[aria-checked=true] { background: #fff4d8; color: #855503; }
 #filter-menu #only-favorites[aria-checked=true]::before { content: '★'; color: #c68100; }
 #filter-menu #only-favorites + button { border-top: 1px solid #e3e9f4; }
+
+body.insert-mode { height: 390px; }
+.insert-mode :is(.github-star, .nav-buttons, #composer-panel, .filter) { display: none; }
+.insert-mode .header-container { padding: 2px 0; border: 0; }
+.insert-mode .title-row { justify-content: flex-start; padding: 0; margin: 0 0 3px; }
+.insert-mode h1 { font-size: 16px; }
+.insert-mode .search-container { margin-bottom: 9px; }
+.insert-mode #prompt-list .prompt-item {
+  cursor: pointer;
+  background: white;
+  border-color: #e3e9f4;
+  padding: 7px 9px;
+}
+.insert-mode #prompt-list .prompt-item:hover { border-color: #83afe5; box-shadow: none; }
+.insert-mode #prompt-list .prompt-item[aria-selected=true] {
+  background: #e4f0ff;
+  border-color: #83afe5;
+}
+.insert-mode .prompt-item[aria-selected=true]::after { content: '↵'; color: #2864b4; }
+.insert-mode .prompt-content { flex-direction: column; align-items: stretch; gap: 4px; }
+.insert-mode .prompt-text { flex: auto; color: #26384f; }
+.insert-mode .prompt-tags { max-width: 100%; }
+.insert-mode .prompt-tags > span { border-radius: 4px; padding: 1px 5px; }

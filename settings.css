@@ -36,6 +36,23 @@
   border-radius: 5px;
 }
 
+#insert-settings .setting-row + .setting-row { margin-top: 10px; }
+#edit-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  font: 12px/1.35 system-ui, sans-serif;
+  color: #245e9e;
+  background: #f4f7fb;
+  border: 1px solid #d9e1ed;
+  border-radius: 4px;
+}
+#insert-shortcut { font: inherit; }
+#edit-shortcut svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#edit-shortcut.unassigned { background: #fff4d8; color: #855503; border-color: #ebd39e; }
+#edit-shortcut:is(:hover, :focus-visible) { background: #e4f0ff; border-color: #83afe5; color: #245e9e; }
+
 .sync-info { display: flex; align-items: baseline; gap: 8px; }
 #sync-status { flex: 1; min-width: 0; }
 .sync-info a { color: #2864b4; font-size: 12px; text-decoration: none; white-space: nowrap; }

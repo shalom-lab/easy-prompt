@@ -135,6 +135,10 @@
 
 - **保存**　在网页上选中文字，右键选择 **Save to Easy Prompt**。也可以打开弹窗，填写正文和可选标签，点击 **Add** 或按 Ctrl + Enter（macOS 上可用 ⌘ + Enter）。
 - **插入**　新记录默认只作笔记。点击图钉后，在网页可编辑文本框内右键，选择 **Insert Prompt** 和对应条目。未钉住的内容仍可复制。
+- **最近使用**　**Insert Prompt** 顶部用 🕘 标出最近成功插入的 5 条提示词，重复使用会移到最前。**Settings → Show last 5 inserts at the top** 默认开启，关闭后隐藏并暂停记录，再次开启可恢复原来的列表。记录只在本机保存，不参与导出或 GitHub 同步。
+- **按分类插入**　在 **Settings** 开启 **Group Insert Prompt by category**（默认关闭）。右键菜单会多一层分类，例如 **Insert Prompt → 工作 → 会议纪要**。分类按已钉住的提示词首次出现的顺序排列，空分类归入「未分类」。
+- **搜索插入**　点击网页输入框，按快捷键或右键选择 **Insert Prompt → Search…**，按正文、分类或标签查找已钉住的提示词。点击结果，或用 ↑ ↓ 选择并按 Enter 插入，按 Esc 取消。
+- **更改快捷键**　建议的默认组合是 **Alt + P**。在 **Settings → Search and insert** 点击当前按键或 **Not assigned**，进入浏览器的扩展快捷键页。找到 **Easy Prompt → Search and insert a pinned prompt**，录入未占用的组合。Chrome 也可以直接打开 `chrome://extensions/shortcuts`。
 - **收藏**　点击列表或编辑框的星标。**Favorites only** 可与 **All / Pinned / Unpinned** 组合。收藏不改变钉住状态或上传范围。
 - **管理**　点击 **Import** 左侧的眼睛图标可收起或展开输入区。搜索正文、分类或标签。点击搜索框右侧的筛选按钮，可按钉住状态筛选或进入多选。清空搜索、关闭仅收藏并选 **All** 后可以拖动排序。双击内容可编辑。
 - **批量删除**　点击筛选右侧的多选图标，用 **Select all** 全选当前结果，用 **Unselect all** 取消全选。部分选中时点 **Clear** 可清空选择。搜索或筛选时，隐藏的记录会取消选中。按 Delete 预览，按 Enter 确认或 Esc 取消。单条记录也可以点击正文后按 Delete。

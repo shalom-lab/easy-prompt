@@ -1,4 +1,5 @@
 const api = globalThis.browser ?? chrome;
+const RECENT_LIMIT = 5;
 
 const LEGACY_HOST_ORIGINS = [
   'https://chat.openai.com/*',
@@ -103,7 +104,16 @@ function run(action) {
 }
 
 async function applyAction(action) {
-  const { prompts: raw = DEFAULT_PROMPTS } = await api.storage.local.get('prompts');
+  const { prompts: raw = DEFAULT_PROMPTS, recentPromptIds = [], showRecentPrompts } =
+    await api.storage.local.get(['prompts', 'recentPromptIds', 'showRecentPrompts']);
+  // History only needs IDs. Avoid normalizing the entire library twice per insert.
+  if (action.type === 'recordInsert') {
+    if (showRecentPrompts === false || recentPromptIds[0] === action.id ||
+        !raw.some(item => item?.id === action.id && item.pinned)) return {};
+    const ids = [action.id, ...recentPromptIds.filter(id => id !== action.id)];
+    await api.storage.local.set({ recentPromptIds: ids.slice(0, RECENT_LIMIT) });
+    return {};
+  }
   let changed = false;
   const seen = new Set();
   let prompts;
@@ -124,6 +134,7 @@ async function applyAction(action) {
   });
 
   const result = {};
+  const updates = {};
   const conflict = new Error('The list changed. Reopen the item and try again.');
   switch (action.type) {
     case 'list':
@@ -141,6 +152,9 @@ async function applyAction(action) {
       if (!Array.isArray(ids) || !ids.length || ids.some(id => !seen.has(id))) throw conflict;
       const selected = new Set(ids);
       prompts = prompts.filter(item => !selected.has(item.id));
+      if (recentPromptIds.some(id => selected.has(id))) {
+        updates.recentPromptIds = recentPromptIds.filter(id => !selected.has(id));
+      }
       break;
     }
     case 'edit':
@@ -160,6 +174,11 @@ async function applyAction(action) {
         prompts[index] = edited;
       }
       if (action.type === 'pin') prompts[index] = newItem({ ...item, pinned: !item.pinned });
+      if (recentPromptIds.includes(item.id)) {
+        updates.recentPromptIds = prompts[index].pinned
+          ? recentPromptIds.map(id => id === item.id ? prompts[index].id : id)
+          : recentPromptIds.filter(id => id !== item.id);
+      }
       break;
     }
     case 'move': {
@@ -209,13 +228,19 @@ async function applyAction(action) {
     default:
       throw new Error('Unknown action');
   }
-  await api.storage.local.set({ prompts });
+  await api.storage.local.set({ prompts, ...updates });
   return result;
 }
 
 chrome.runtime.onMessage.addListener((action, sender, reply) => {
   if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html')) return;
-  const task = action.type === 'sync' ? queueSync(action) : run(action);
+  if (action.type === 'takeInsertTarget') {
+    reply({ target: takeInsertTarget(action.tabId) });
+    return;
+  }
+  const task = action.type === 'sync' ? queueSync(action)
+    : action.type === 'insert' ? insertPrompt(action.id, action.target)
+    : run(action);
   task.then(
     reply,
     error => reply({ error: error.message })
@@ -239,10 +264,22 @@ async function bootstrap() {
 chrome.runtime.onInstalled.addListener(bootstrap);
 chrome.runtime.onStartup.addListener(async () => { await bootstrap(); scheduleSync(); });
 
-function insertTextIntoActiveElement(text) {
+function insertTextIntoActiveElement(text, token, findFocusedFrame) {
   let el = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   if (!el) return false;
+  const input = el.tagName === 'INPUT' && ['text', 'search', 'url', 'tel', 'email'].includes(el.type);
+  if (!el.isContentEditable && ((!input && el.tagName !== 'TEXTAREA') || el.readOnly || el.disabled)) return false;
+  if (findFocusedFrame && !document.hasFocus()) return false;
+  // Mark the original field in the extension's isolated world while the picker is open.
+  if (token) {
+    if (text === null) {
+      el.easyPromptTarget = token;
+      return true;
+    }
+    if (el.easyPromptTarget !== token) return false;
+    delete el.easyPromptTarget;
+  }
   if (el.isContentEditable) {
     const selection = window.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
@@ -257,8 +294,6 @@ function insertTextIntoActiveElement(text) {
     }
     selection?.collapse(node, node.length);
   } else {
-    const input = el.tagName === 'INPUT' && ['text', 'search', 'url', 'tel', 'email'].includes(el.type);
-    if ((!input && el.tagName !== 'TEXTAREA') || el.readOnly || el.disabled) return false;
     text = text.replace(/\r\n?/g, '\n');
     if (input) text = text.replace(/\n/g, '');
     if (!text) return false;
@@ -285,6 +320,61 @@ function notify(message) {
   });
 }
 
+// Only the popup opened by this menu click or shortcut should enter search mode.
+const insertTargets = new Map();
+function takeInsertTarget(tabId) {
+  const request = insertTargets.get(tabId);
+  insertTargets.delete(tabId);
+  return request && request.expires > Date.now() ? request.target : null;
+}
+
+async function openInsertSearch(tabId, frameId) {
+  const token = crypto.randomUUID();
+  // A keyboard command supplies a tab but no frame ID.
+  const findFocusedFrame = frameId === undefined;
+  const frames = await api.scripting.executeScript({
+    target: findFocusedFrame ? { tabId, allFrames: true } : { tabId, frameIds: [frameId] },
+    func: insertTextIntoActiveElement,
+    args: [null, token, findFocusedFrame]
+  });
+  const marked = frames.find(frame => frame.result);
+  if (!marked) return notify('Click an editable text box first, then try again.');
+  if (findFocusedFrame) frameId = marked.frameId;
+  const request = { target: { tabId, frameId, token }, expires: Date.now() + 5000 };
+  insertTargets.set(tabId, request);
+  try {
+    await api.action.openPopup();
+  } catch (error) {
+    insertTargets.delete(tabId);
+    throw error;
+  }
+}
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'search-prompts') return;
+  try {
+    if (!tab) [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    await openInsertSearch(tab.id);
+  } catch {
+    return notify('Cannot open prompt search on this page.');
+  }
+});
+
+async function insertPrompt(id, { tabId, frameId, token }) {
+  const prompts = await run({ type: 'list' });
+  const item = prompts.find(p => p.id === id && p.pinned);
+  if (!item) return { error: 'This prompt changed. Open the menu again.' };
+  const [result] = await api.scripting.executeScript({
+    target: { tabId, frameIds: [frameId] },
+    func: insertTextIntoActiveElement,
+    args: token ? [item.text, token] : [item.text]
+  });
+  if (!result?.result) return { error: 'Focus an editable text box with enough space and try again.' };
+  // A history write failure must not make the user retry an already completed insert.
+  await run({ type: 'recordInsert', id }).catch(error => console.error('Could not save recent prompts', error));
+  return {};
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     if (info.menuItemId === 'savePrompt') {
@@ -292,18 +382,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       await run({ type: 'add', item: { text: info.selectionText } });
       return notify('Saved as notepad (pin to enable insert)');
     }
-    const prefix = 'insert_prompt_';
-    if (!String(info.menuItemId).startsWith(prefix)) return;
-    const id = info.menuItemId.slice(prefix.length);
-    const prompts = await run({ type: 'list' });
-    const item = prompts.find(p => p.id === id && p.pinned);
-    if (!item) return notify('This prompt changed. Open the menu again.');
-    const [result] = await api.scripting.executeScript({
-      target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
-      func: insertTextIntoActiveElement,
-      args: [item.text]
-    });
-    if (!result?.result) return notify('Focus an editable text box with enough space and try again.');
+    const frameId = info.frameId ?? 0;
+    if (info.menuItemId === 'searchPrompts') {
+      await openInsertSearch(tab.id, frameId);
+      return;
+    }
+    const match = /^(?:insert|recent)_prompt_(.+)$/.exec(info.menuItemId);
+    if (!match) return;
+    const { error } = await insertPrompt(match[1], { tabId: tab.id, frameId });
+    if (error) return notify(error);
   } catch (error) {
     console.error(error);
     return notify(info.menuItemId === 'savePrompt' ? 'Could not save the prompt.' : 'Cannot insert text on this page.');
@@ -332,6 +419,43 @@ async function rebuildMenus() {
   const pinned = prompts.filter(p => p.pinned);
   if (!pinned.length) return;
   await menuCall('create', { id: 'insertPromptParent', title: 'Insert Prompt', contexts: ['editable'] });
+  const root = { parentId: 'insertPromptParent', contexts: ['editable'] };
+  const { groupInsertByCategory, showRecentPrompts, recentPromptIds = [] } =
+    await api.storage.local.get(['groupInsertByCategory', 'showRecentPrompts', 'recentPromptIds']);
+  const recent = showRecentPrompts === false ? [] : recentPromptIds.slice(0, RECENT_LIMIT)
+    .map(id => pinned.find(item => item.id === id)).filter(Boolean);
+  const grouped = groupInsertByCategory === true;
+  const remaining = grouped ? pinned : pinned.filter(item => !recent.includes(item));
+  // Disambiguate identical labels even when only one of them is in the recent section.
+  const titles = promptMenuTitles(grouped ? recent : pinned);
+  if (recent.length) {
+    await createPromptMenus(recent, root.parentId, titles, true);
+    if (api.action?.openPopup || remaining.length) {
+      await menuCall('create', { ...root, id: 'recentSeparator', type: 'separator' });
+    }
+  }
+  if (api.action?.openPopup) {
+    await menuCall('create', { ...root, id: 'searchPrompts', title: 'Search…' });
+    if (remaining.length) await menuCall('create', { ...root, id: 'searchSeparator', type: 'separator' });
+  }
+  if (!grouped) return createPromptMenus(remaining, root.parentId, titles);
+
+  // Keep the user's prompt order and include categories imported from other libraries.
+  const groups = new Map();
+  for (const item of pinned) {
+    const name = item.category || '未分类';
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(item);
+  }
+  let index = 0;
+  for (const [title, items] of groups) {
+    const id = 'insert_category_' + index++;
+    await menuCall('create', { ...root, id, title });
+    await createPromptMenus(items, id);
+  }
+}
+
+function promptMenuTitles(pinned) {
   // Tags and truncated titles can match. Include a numbered preview only on collisions.
   const titles = pinned.map(item => menuTitle(item.tags.join(' ') || item.text));
   const seen = new Set();
@@ -340,13 +464,21 @@ async function rebuildMenus() {
     if (seen.has(title)) duplicates.add(title);
     seen.add(title);
   }
-  for (const [i, item] of pinned.entries()) {
+  return new Map(pinned.map((item, i) => {
     const label = titles[i];
     const prefix = item.tags.length ? label + ' · ' : '';
+    const title = duplicates.has(label) ? menuTitle((i + 1) + '. ' + prefix + item.text) : label;
+    return [item.id, title];
+  }));
+}
+
+async function createPromptMenus(pinned, parentId, titles = promptMenuTitles(pinned), recent = false) {
+  for (const item of pinned) {
+    const title = titles.get(item.id);
     await menuCall('create', {
-      id: 'insert_prompt_' + item.id,
-      parentId: 'insertPromptParent',
-      title: duplicates.has(label) ? menuTitle((i + 1) + '. ' + prefix + item.text) : label,
+      id: (recent ? 'recent_prompt_' : 'insert_prompt_') + item.id,
+      parentId,
+      title: recent ? '🕘 ' + title : title,
       contexts: ['editable']
     });
   }
@@ -369,11 +501,13 @@ async function scheduleMenus() {
   updating = false;
 }
 
-chrome.storage.onChanged.addListener(({ prompts }, area) => {
-  if (area !== 'local' || !prompts) return;
-  scheduleSync();
-  const pinnedIds = items => Array.isArray(items) && items.filter(item => item?.pinned).map(item => [item.id, item.tags]);
-  if (JSON.stringify(pinnedIds(prompts.oldValue)) !== JSON.stringify(pinnedIds(prompts.newValue))) {
+chrome.storage.onChanged.addListener(({ prompts, groupInsertByCategory, showRecentPrompts, recentPromptIds }, area) => {
+  if (area !== 'local') return;
+  if (prompts) scheduleSync();
+  const pinnedMenu = items => Array.isArray(items) && items.filter(item => item?.pinned)
+    .map(item => [item.id, item.tags, item.category]);
+  if (groupInsertByCategory || showRecentPrompts || recentPromptIds ||
+      (prompts && JSON.stringify(pinnedMenu(prompts.oldValue)) !== JSON.stringify(pinnedMenu(prompts.newValue)))) {
     scheduleMenus();
   }
 });

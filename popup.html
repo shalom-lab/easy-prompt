@@ -157,6 +157,25 @@
       <textarea id="category-options" rows="4" disabled aria-describedby="category-help"
         placeholder="每行一个分类，例如：&#10;未分类&#10;工作&#10;写作&#10;编程"></textarea>
     </section>
+    <section id="insert-settings" aria-label="Insert Prompt">
+      <div class="setting-row">
+        <label for="recent-insert">Show last 5 inserts at the top</label>
+        <button type="button" id="recent-insert" role="switch" aria-checked="true" disabled></button>
+      </div>
+      <div class="setting-row">
+        <label for="group-insert">Group Insert Prompt by category</label>
+        <button type="button" id="group-insert" role="switch" aria-checked="false" disabled></button>
+      </div>
+      <div class="setting-row" hidden>
+        <span>Search and insert</span>
+        <button id="edit-shortcut" type="button" title="Change in browser shortcuts">
+          <kbd id="insert-shortcut"></kbd>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 3H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3M9 2h5v5M14 2 7 9"/>
+          </svg>
+        </button>
+      </div>
+    </section>
   </main>
   <template id="prompt-template">
     <li class="prompt-item" tabindex="-1">

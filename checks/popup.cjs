@@ -345,9 +345,61 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.deepEqual((await saved()).at(-1).tags, ['one', 'two', 'last']);
   });
 
+  await t.test('recent inserts are independently switchable and the actual shortcut is displayed', async () => {
+    await page.click('#settings-btn');
+    const command = await page.evaluate(async () => (await chrome.commands.getAll())
+      .find(item => item.name === 'search-prompts'));
+    assert.ok(command);
+    await page.waitForSelector('#insert-shortcut');
+    assert.equal(await page.textContent('#insert-shortcut'), command.shortcut || 'Not assigned');
+    await page.waitForSelector('#recent-insert[aria-checked=true]:enabled');
+    await page.click('#recent-insert');
+    await page.waitForSelector('#recent-insert[aria-checked=false]');
+    await page.reload();
+    await page.click('#settings-btn');
+    await page.waitForSelector('#recent-insert[aria-checked=false]:enabled');
+    assert.equal(await page.getAttribute('#group-insert', 'aria-checked'), 'false');
+    await page.click('#recent-insert');
+    await page.waitForSelector('#recent-insert[aria-checked=true]');
+    await page.click('#settings-back');
+  });
+
+  await t.test('an unassigned shortcut still opens the browser editor and reads back a new binding', async () => {
+    // All shortcut changes are confined to the temporary Chromium profile.
+    await page.evaluate(() => {
+      const commands = (globalThis.browser ?? chrome).commands;
+      window.readCommands = commands.getAll.bind(commands);
+      commands.getAll = async () => [{ name: 'search-prompts', shortcut: '' }];
+    });
+    await page.click('#settings-btn');
+    await page.waitForSelector('#edit-shortcut.unassigned');
+    assert.equal(await page.textContent('#insert-shortcut'), 'Not assigned');
+    const [editor] = await Promise.all([
+      browser.waitForEvent('page', { timeout: 6000 }),
+      page.click('#edit-shortcut')
+    ]);
+    editor.setDefaultTimeout(6000);
+    await editor.waitForURL('chrome://extensions/shortcuts');
+    await editor.getByRole('button', { name: /Search and insert a pinned prompt/ }).click();
+    await editor.keyboard.press('Alt+Shift+Y');
+    await page.waitForFunction(async () => (await window.readCommands())
+      .some(item => item.name === 'search-prompts' && item.shortcut === 'Alt+Shift+Y'));
+    await editor.close();
+    await page.bringToFront();
+    await page.reload();
+    await page.click('#settings-btn');
+    await page.waitForFunction(() => document.querySelector('#insert-shortcut').textContent === 'Alt+Shift+Y');
+    assert.equal(await page.isVisible('#edit-shortcut.unassigned'), false);
+    await page.click('#settings-back');
+  });
+
   await t.test('categories use one line per option and preserve imported categories and tags', async () => {
     await page.click('#settings-btn');
     const field = page.locator('#category-options');
+    const group = page.locator('#group-insert');
+    assert.equal(await group.getAttribute('aria-checked'), 'false');
+    await group.click();
+    await page.waitForSelector('#group-insert[aria-checked=true]');
     assert.equal(await field.inputValue(), '未分类');
     await field.fill(' 工作 \n写作\n工作\n\n');
     await page.click('#settings-back');
@@ -375,6 +427,9 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     assert.equal(await page.inputValue('#edit-category'), 'Graphics');
     await page.keyboard.press('Escape');
     await page.click('#settings-btn');
+    assert.equal(await group.getAttribute('aria-checked'), 'true');
+    await group.click();
+    await page.waitForSelector('#group-insert[aria-checked=false]');
     await field.fill('');
     assert.match(await field.getAttribute('placeholder'), /每行一个分类/);
     await page.click('#settings-back');
@@ -431,6 +486,55 @@ test('Chromium extension', { timeout: 60000 }, async t => {
     }));
     assert.deepEqual(actual, [[true, 'aXc', 1], [true, 'new@example.org', 1], [false, 'abc', 0],
       [false, '42', 0], [true, 'aXc', 1]]);
+    assert.equal(await target.evaluate(() => {
+      document.querySelector('textarea').focus();
+      insertTextIntoActiveElement(null, 'original');
+      document.querySelector('div').focus();
+      return insertTextIntoActiveElement('wrong field', 'original');
+    }), false);
+    await target.close();
+  });
+
+  await t.test('insert search filters pins, navigates and closes without changing the library', async () => {
+    await page.bringToFront();
+    await page.reload();
+    await emptyProfile();
+    await upload([{ text: 'one', category: '工作', tags: ['会议'] },
+      { text: 'two', category: '工作', tags: ['复盘'] }, { text: 'draft', pinned: false }]);
+    await page.click('.confirm-import');
+    await count(3);
+    const before = await saved();
+    // Simulate the menu handoff without granting site access to the test extension.
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      insertTargets.set(tab.id, { target: { tabId: tab.id, frameId: 0, token: 'test' }, expires: Date.now() + 5000 });
+    });
+    await page.reload();
+    await page.waitForSelector('.insert-mode #search-input:focus');
+    await count(2);
+    assert.equal(await page.isVisible('#composer-panel'), false);
+    const search = page.locator('#search-input');
+    await search.fill('draft');
+    await count(0);
+    await search.press('Enter');
+    await search.fill('会议');
+    await count(1);
+    await search.fill('工作');
+    await count(2);
+    const selected = page.locator('[role=option][aria-selected=true] .prompt-text');
+    assert.equal(await selected.textContent(), 'one');
+    await search.press('ArrowDown');
+    assert.equal(await selected.textContent(), 'two');
+    await search.press('ArrowUp');
+    assert.equal(await selected.textContent(), 'one');
+    await search.fill('TWO');
+    await count(1);
+    await page.evaluate(() => { window.close = () => document.body.dataset.closed = 'true'; });
+    await search.press('Escape');
+    assert.equal(await page.getAttribute('body', 'data-closed'), 'true');
+    await page.reload();
+    await count(3);
+    assert.deepEqual(await saved(), before);
   });
   assert.deepEqual(errors, []);
 });
